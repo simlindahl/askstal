@@ -1,0 +1,25 @@
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;background:#080e1b;display:grid;place-items:center;overflow:hidden;color:#f6faf8;font-family:Arial,sans-serif}
+main{width:min(100vw,177.777dvh);position:relative;container-type:inline-size;isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;aspect-ratio:16/9}
+section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 6% 6%;background:linear-gradient(105deg,#060d20f5,#0b142bc2 43%,transparent 80%);pointer-events:none}
+small{font:bold 1.65cqw monospace;letter-spacing:.31em;color:#56fff2}
+h1{font:italic 1000 11.6cqw/.98 Arial,sans-serif;margin:1.6cqw 0 0;letter-spacing:-.07em;text-shadow:.045em .055em #f05737,.085em .09em #11192d;transform:skewX(-5deg)}
+p{font-size:2cqw;font-weight:bold;margin:2.5cqw 0}
+button{color:white;background:#0a152bd9;border:solid 2px #a5e9f8aa;width:8cqw;aspect-ratio:1;border-radius:26%;padding:0;touch-action:none;cursor:pointer;display:grid;place-items:center;pointer-events:auto}
+button:active{filter:brightness(1.45);transform:scale(.92)}
+svg{width:63%;stroke:currentColor;fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+#go{background:#ffcb33;color:#10182b;width:auto;aspect-ratio:auto;font:italic 900 2.65cqw Arial;display:flex;gap:1cqw;padding:1.3cqw 3.8cqw;border:none;border-radius:0;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%)}
+#go svg{width:2.1cqw}
+#tools{display:flex;gap:1cqw;position:absolute;top:3%;right:2%}
+#tools button{width:clamp(31px,5cqw,65px)}
+[aria-pressed=true] .off,[aria-pressed=false] .on,main[data-mode=run] section,main[data-mode=loading] button,nav,main:not([data-mode=run]):not([data-mode=pause]) [data-action=pause]{display:none}
+nav{position:absolute;left:2%;right:2%;bottom:1.5%;gap:1.2cqw;align-items:flex-end;pointer-events:none}
+[data-action=dash]{margin-left:auto;color:#56fff2}
+[data-action=attack]{background:#e44429e8}
+#air{background:#ffcb33;color:#0a152b;width:9cqw}
+aside{position:absolute;bottom:3%;left:6%;font-size:1.55cqw;font-weight:bold;text-shadow:1px 2px #060e21}
+[data-mode=run] aside{display:none}
+@media(any-pointer:coarse){[data-mode=run] nav{display:flex}aside{display:none}}
+@media(orientation:portrait){nav{top:105%;bottom:auto}nav button,#air{width:16cqw}#go{font-size:4cqw;padding:2cqw 6cqw}}
+[data-mode=won] h1,[data-mode=lost] h1{font-size:8cqw}

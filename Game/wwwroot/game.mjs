@@ -1,0 +1,132 @@
+import {draw} from './render.mjs';
+import {createInput} from './runtime/input.mjs';
+import {createLoop} from './runtime/loop.mjs';
+import {createEffects} from './runtime/effects.mjs';
+
+const cues={
+  jump:[['triangle',200,690,.18,.19]], dash:[['noise',420,4200,.32,.5]],
+  slash:[['noise',5400,350,.23,.49]], hit:[['triangle',214,35,.23,.45],['noise',2700,145,.17,.48]],
+  hurt:[['sawtooth',170,55,.31,.16]], fall:[['triangle',395,51,.55,.23]],
+  parry:[['sine',1780,1200,.33,.15],['noise',4800,2600,.17,.39]],
+  warn:[['square',175,360,.32,.075]], shot:[['sawtooth',820,130,.18,.11]],
+  checkpoint:[['sine',640,1200,.4,.18]], win:[['sine',325,1500,.68,.26],['noise',600,3900,.5,.26]],
+  lose:[['noise',465,62,.7,.33]]
+};
+const panels={
+  title:['STORMEXPRESSEN','ÅSKSTÅL','Stoppa järnjätten. Rädda tåget!','SPELA'],
+  pause:['STORMEXPRESSEN','PAUS','Slå mot en projektil för att ladda rusningen.','FORTSÄTT'],
+  won:['UPPDRAG KLART','TÅGET RÄDDAT!','Järnjätten är besegrad.','SPELA IGEN'],
+  lost:['SYSTEMSTOPP','NYTT FÖRSÖK','Hoppa två gånger för att nå längre.','FÖRSÖK IGEN']
+};
+function meter(c,x,y,width,n,total,color) {
+  c.save();
+  c.translate(x,y);
+  c.transform(1,0,-.22,1,0,0);
+  c.fillStyle='#0c1529';
+  c.fillRect(-6,-5,width+9,24);
+  for(let i=0;i<total;i++){
+    c.fillStyle=i<n?color:'#35425e';
+    c.fillRect(i*width/total,0,width/total-3,14);
+  }
+  c.restore();
+}
+function hud(c,s,flag) {
+  c.save();
+  meter(c,33,26,168,s.p.hp,s.p.maxHp,'#ffca35');
+  c.fillStyle='#0c1529'; c.fillRect(23,49,177,9);
+  c.fillStyle='#53fff4'; c.fillRect(25,51,173*Math.max(0,1-s.p.cool/.8),5);
+  const boss=s.foes.find(f=>f.kind==='boss');
+  if(boss && s.p.x>=3110){
+    c.fillStyle='#0c1529';c.fillRect(348,15,264,32);
+    c.textAlign='center';c.font='bold 17px monospace';c.fillStyle='#fff';
+    c.fillText('JÄRNJÄTTEN   /   FAS '+boss.phase,480,36);
+    meter(c,353,49,257,boss.hp,boss.maxHp,'#ff5949');
+  }else{
+    c.fillStyle='#0c1529';c.fillRect(312,27,336,12);
+    c.fillStyle='#56fff2';c.fillRect(315,30,330*Math.min(1,s.p.x/s.exit),6);
+    c.fillStyle='#ffcb33';c.fillRect(315+330*s.checkpointX/s.exit,23,5,20);
+    c.fillRect(643,23,5,20);
+    if(flag>s.time || !boss){
+      c.textAlign='center';c.font='900 18px Arial';
+      c.fillStyle='#10182b';c.fillRect(350,58,260,34);
+      c.fillStyle='#ffca35';c.fillText(boss?'KONTROLLPUNKT!':'TILL LOKET  →',480,81);
+    }
+  }
+  c.restore();
+}
+
+export function start(sim) {
+  const root=document.querySelector('main'), c=root.querySelector('canvas').getContext('2d');
+  const go=root.querySelector('#go'), air=root.querySelector('#air');
+  const step=(...args)=>sim.invokeMethod('Step',...args);
+  let frame=step(0,0,false,false,false,false), flag=0, events=[], requestPause=false;
+  const effects=createEffects(cues);
+  const sound=root.querySelector('#sound');
+  function toggleSound(){
+    const muted=sound.getAttribute('aria-pressed')==='true';
+    sound.setAttribute('aria-pressed',String(!muted));
+    effects.mute(muted);
+    if(!muted)effects.unlock();
+  }
+  sound.onclick=toggleSound;
+  window.addEventListener('keydown',e=>{
+    if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)toggleSound();
+    else effects.unlock();
+  });
+  root.addEventListener('pointerdown',effects.unlock);
+  function show(mode) {
+    if(mode===root.dataset.mode)return;
+    root.dataset.mode=mode;
+    const run=mode==='run';
+    (run?go:air).removeAttribute('data-action');
+    (run?air:go).dataset.action='jump';
+    if(!run) {
+      const [chapter,title,mission,action]=panels[mode];
+      root.querySelector('#chapter').textContent=chapter;
+      root.querySelector('h1').textContent=title;
+      root.querySelector('#mission').textContent=mission;
+      go.querySelector('span').textContent=action;
+    }
+  }
+  function suspend(){if(root.dataset.mode==='run')requestPause=true;}
+  window.addEventListener('blur',suspend);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+  const input=createInput({root,onDisconnect:suspend,bindings:{
+    left:{keys:['ArrowLeft','KeyA'],buttons:[14],axis:[0,-1]},
+    right:{keys:['ArrowRight','KeyD'],buttons:[15],axis:[0,1]},
+    jump:{keys:['Space','ArrowUp','KeyW','Enter'],buttons:[0]},
+    dash:{keys:['ShiftLeft','ShiftRight','KeyZ'],buttons:[1]},
+    attack:{keys:['KeyX'],buttons:[2]},
+    pause:{keys:['Escape','KeyP'],buttons:[9]}
+  }});
+  show('title');
+  createLoop({
+    update(dt){
+      const {held,pressed}=input.sample();
+      const mode=root.dataset.mode;
+      const jump=pressed.has('jump');
+      if(pressed.size)effects.unlock();
+      if(mode==='title'){
+        if(jump){show('run');events.push('checkpoint')}
+        return;
+      }
+      const pause=requestPause || pressed.has('pause') || (mode==='pause'&&jump);
+      requestPause=false;
+      frame=step(dt,Number(held.has('right'))-Number(held.has('left')),jump&&mode!=='pause',
+        pressed.has('dash'),pressed.has('attack'),pause);
+      if(mode==='lost'||mode==='won')flag=0;
+      if(frame.events.includes('checkpoint'))flag=frame.time+1.4;
+      show(frame.mode);
+      events.push(...frame.events);
+    },
+    render(){
+      const title=root.dataset.mode==='title';
+      c.save();
+      draw(c,{...frame,time:title?performance.now()/1000:frame.time,events});
+      c.restore();
+      if(!title)hud(c,frame,flag);
+      if(events.length)effects.play(events);
+      events=[];
+    }
+  }).start();
+}

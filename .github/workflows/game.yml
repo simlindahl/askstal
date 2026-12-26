@@ -1,0 +1,35 @@
+name: Stormexpressen
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: dotnet run --project Tests -c Release
+      - run: dotnet publish Game -c Release -o dist -p:CompressionEnabled=false
+      - run: node vendor/playkit/tools/offline.mjs dist/wwwroot Åskstål
+      - name: Test controls and offline play
+        run: |
+          npm install --no-save playwright@1.56.1
+          python3 -m http.server 8137 --bind 127.0.0.1 --directory dist/wwwroot &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export CHROME_BIN="$(command -v google-chrome)"
+          SCREEN_DIR=screens node smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Askstal
+          path: dist/wwwroot/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots
+          path: screens/
