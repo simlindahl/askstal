@@ -2,14 +2,15 @@
 <html lang="sv">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#141133">
+<meta name="theme-color" content="#160b30">
+<link rel="preload" href="noir.webp" as="image">
 <title>Åskstål · Stormexpressen</title>
 <link rel="icon" href="icon.svg"><link rel="stylesheet" href="game.css">
 <main data-mode="loading">
 <canvas width="960" height="540" aria-label="Stormexpressen. Ta dig åt höger och besegra tågets väktare."></canvas>
-<section id="panel">
+<section id="panel" aria-labelledby="heading">
   <small id="chapter">STORMEXPRESSEN</small>
-  <h1>ÅSKSTÅL</h1>
+  <h1 id="heading">ÅSKSTÅL</h1>
   <p id="mission">Laddar tåget …</p>
   <button id="go" data-action="jump"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M6 3L29 16L6 29Z"/></svg><span>SPELA</span></button>
 </section>
