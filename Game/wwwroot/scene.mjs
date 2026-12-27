@@ -97,18 +97,135 @@ function skyline(c,t,v,sweep,level){
 }
 // Fixed world coordinates keep the scenery stable when the simulation streams
 // neighbouring wagons in or out. Crossfade at boundaries, even in reverse.
+const district=(motif,rim,wash,rain)=>({motif,rim,wash,rain});
 const districts=[
-  {rim:'#ffbb60',wash:'#ff57501c',rain:24},
-  {rim:'#67f4ff',wash:'#1161a544',rain:40},
-  {rim:'#ffa2ed',wash:'#6c125448',rain:60},
-  {rim:'#ff5757',wash:'#130523ad',rain:0},
-  {rim:'#bc92ff',wash:'#18257278',rain:46}
+  null,
+  [
+    district('dawn','#ffbb60','#ff57501c',24),
+    district('wind','#67f4ff','#1161a544',40),
+    district('bridge','#ffa2ed','#6c125448',60),
+    district('tunnel','#ff5757','#130523ad',0),
+    district('plant','#bc92ff','#18257278',46)
+  ],
+  [
+    district('express','#42eaff','#055aa32d',55),
+    district('lift','#46ffd6','#00789042',42),
+    district('press','#ffad62','#19052ca6',0),
+    district('wind','#a2feff','#3272e32d',23),
+    district('sprint','#ff64c7','#620d6957',65)
+  ],
+  [
+    district('coil','#b693ff','#14115548',57),
+    district('search','#ff89de','#350a5a59',46),
+    district('arcBridge','#9decff','#170b6f52',69),
+    district('plant','#8af1ff','#17246569',52),
+    district('storm','#e1b5ff','#1a024d63',79)
+  ],
+  [
+    district('forge','#ffa037','#5a0e2151',22),
+    district('siege','#ff3775','#35021b63',56),
+    district('furnace','#ff9356','#2a0315ad',0),
+    district('guard','#ff598b','#1f013a70',0),
+    district('arena','#ff296f','#34001c48',86)
+  ]
 ];
-function district(c,n,t,v,x){
-  box(c,districts[n].wash,0,0,960,540);
-  if(n===0){
+
+// Backlit machinery stays above or behind the silhouette of moving hazards.
+function machinery(c,t,v,motif,rim){
+  for(let x=184-mod(v*.23,554);x<1070;x+=554){
+    if(motif==='lift'){
+      const y=197+sin(t*1.25)*69;
+      for(const d of [-1,1]){
+        const a=x+d*49;
+        line(c,'#140933',10,a,0,a,420);
+        line(c,'#2d7faa',2,a+3,0,a+3,420);
+      }
+      poly(c,'#18103e',[x-54,y-36,x+54,y-36,x+54,y+31,x-54,y+31],4);
+      for(let j=-1;j<2;j++)
+        box(c,'#278a9d',x+j*26-9,y-23,18,29);
+      line(c,rim,3,x-37,y+18,x+37,y+18);
+      c.tile('halo',x-133,y-35,266,72,'#38ffcf76');
+    }else if(motif==='press'){
+      c.save();c.translate(x,165);c.rotate(-t*.52);
+      dot(c,'#18132a',0,0,50,4);
+      for(let i=0;i<12;i++){
+        box(c,'#452943',-8,-60,16,15);
+        c.rotate(tau/12);
+      }
+      dot(c,'#804545',0,0,37,3);
+      dot(c,'#180b29',0,0,32);
+      for(let j=0;j<3;j++){
+        line(c,'#824559',10,0,0,0,-33);
+        c.rotate(tau/3);
+      }
+      dot(c,rim,0,0,10,3);c.restore();
+      glow(c,x,165,73,'#ff93435d');
+    }else{
+      const swing=sin(t*.72)*90;
+      const beam=motif==='search'?swing-102:swing+125;
+      poly(c,rim+'38',[x-6,176,x+6,176,x+beam+66,0,x+beam-66,0]);
+      poly(c,'#16092cef',[x-41,409,x-19,180,x+19,180,x+41,409]);
+      box(c,'#130929',x-37,168,74,27);
+      for(let j=0;j<3;j++)line(c,rim,2,x-22,176+j*6,x+22,176+j*6);
+      c.tile('halo',x-104,132,208,92,rim+'90');
+    }
+  }
+}
+
+function foundry(c,v,hot){
+  for(let x=160-mod(v*.32,489);x<1050;x+=489){
+    const y=hot?100:153;
+    poly(c,'#1b092b',[x-85,440,x-62,251,x-41,222,x-30,y,x+30,y,x+41,222,x+62,251,x+85,440],3);
+    for(let i=0;i<3;i++)box(c,'#64303e',x-37,y+12+i*25,74,9);
+    line(c,'#ff803d',8,x-35,y,x+35,y);
+    line(c,'#fff291',2,x-35,y-2,x+35,y-2);
+    glow(c,x,y,119,'#ff4404b0');
+    if(hot){
+      for(let j=-1;j<2;j++){
+        const a=x+j*27;
+        box(c,'#ff5112',a-8,238,16,101);
+        box(c,'#ffbf6a',a-6,243,7,92);
+      }
+      c.tile('halo',x-115,189,230,190,'#ff6c2672');
+    }
+  }
+}
+
+function drawDistrict(c,theme,t,v,x){
+  const {motif,rim}=theme;
+  box(c,theme.wash,0,0,960,540);
+  if(motif==='express'||motif==='sprint'){
+    if(motif==='sprint'){
+      // Chequered finish pennants are deliberately distinct from race flags.
+      for(let a=50-mod(v*.26,493);a<1040;a+=493){
+        box(c,'#1f0a3f',a-3,93,106,38);
+        for(let i=0;i<6;i++)box(c,'#f1bcffe0',a+i*16,96+(i%2)*16,16,16);
+      }
+    }
+    skyline(c,t,v,x,2);
+  }else if(motif==='coil'||motif==='storm'){
+    skyline(c,t,v,x,3);
+    if(motif==='storm'){
+      const y=107+sin(t*.9)*11;
+      line(c,'#943dff69',10,0,y,302,129,349,112,593,147,655,99,960,127);
+      line(c,'#bcacff',2,0,y,302,129,349,112,593,147,655,99,960,127);
+    }
+  }else if(motif==='forge'||motif==='furnace'){
+    foundry(c,v,motif==='furnace');
+    skyline(c,t,v,x,4);
+  }else if(motif==='arena'){
+    skyline(c,t,v,x,4);
+    for(const d of [-1,1]){
+      const a=480+d*316;
+      poly(c,'#270726bc',[a-18,0,a+18,0,a+37,149,a,181,a-37,149]);
+      for(let i=0;i<3;i++)line(c,'#ff235c98',5,a-21,113+i*12,a,123+i*12,a+21,113+i*12);
+    }
+  }else if(motif==='lift'||motif==='search'||motif==='siege'){
+    machinery(c,t,v,motif,rim);
+    if(motif==='siege')skyline(c,t,v,x,4);
+  }else if(motif==='dawn'){
     skyline(c,t,v,3100*sin(x/3100),1);
-  }else if(n===1){
+  }else if(motif==='wind'){
     // Roof-mounted aerials and wind turbines.
     for(let a=175-mod(v*.22,525);a<1060;a+=525){
       poly(c,'#100935c9',[a-86,410,a-75,280,a+74,280,a+89,410]);
@@ -125,7 +242,7 @@ function district(c,n,t,v,x){
       glow(c,a,185,125,'#00e4ff8a');
       c.tile('halo',a-141,176,282,18,'#8effffea');
     }
-  }else if(n===2){
+  }else if(motif==='bridge'||motif==='arcBridge'){
     // The suspension bridge cables sag towards the middle of each span.
     for(let a=-mod(v*.3,640);a<1020;a+=640){
       const cable=[a,100];
@@ -141,22 +258,26 @@ function district(c,n,t,v,x){
       dot(c,'#ff9585',a,90,5);glow(c,a,90,116,'#ff126dcc');
       c.tile('halo',a-145,76,290,28,'#ffbdcadd');
     }
-  }else if(n===3){
-    // Recessed maintenance lights frame the tunnel's viewing bays.
+    if(motif==='arcBridge')skyline(c,t,v,x,3);
+  }else if(motif==='tunnel'||motif==='press'||motif==='guard'){
+    // The guard detail switches from amber work lights to a red alert.
+    const alert=motif==='guard';
     box(c,'#0e061e',0,0,960,112);
     box(c,'#100626',0,327,960,155);
     for(let a=-mod(v*.45,400);a<1020;a+=400){
       poly(c,'#120820',[a-78,111,a+78,111,a+26,167,a+26,295,a+64,329,a-64,329,a-26,295,a-26,167]);
       line(c,'#563254',6,a-59,112,a-14,168,a-14,293,a-50,328);
       line(c,'#662337',12,a+86,110,a+315,110);
-      line(c,'#ff814d',4,a+96,110,a+305,110);
-      poly(c,'#ff863125',[a+98,110,a+302,110,a+380,425,a+15,425]);
-      c.tile('halo',a+14,12,372,265,'#ff532f85');
-      c.tile('halo',a-30,83,460,55,'#ffb358e0');
+      line(c,alert?'#ff3a8a':'#ff814d',4,a+96,110,a+305,110);
+      poly(c,alert?'#ff0f4e3a':'#ff863125',[a+98,110,a+302,110,a+380,425,a+15,425]);
+      c.tile('halo',a+14,12,372,265,alert?'#ff085aaa':'#ff532f85');
+      c.tile('halo',a-30,83,460,55,alert?'#ff0f4ef0':'#ffb358e0');
       line(c,'#fff5b4',2,a+100,110,a+300,110);
       for(let j=0;j<3;j++)line(c,'#dc4357',5,a-11,183+j*20,a+11,173+j*20);
     }
     line(c,'#e34950',3,0,331,960,331);
+    if(motif==='press')machinery(c,t,v,motif,rim);
+    if(alert)skyline(c,t,v,x,4);
   }else{
     // Alternators frame the arcing cables above the plant.
     for(let a=360-mod(v*.29,690);a<1150;a+=690){
@@ -177,35 +298,35 @@ function district(c,n,t,v,x){
     skyline(c,t,v,x,3);
   }
 }
-function districtBlend(c,t,v,x,starts){
+function districtBlend(c,t,v,x,starts,themes){
   let n=0;
   while(n+1<starts.length && x>=starts[n+1])n++;
   const edge=n+1<starts.length && starts[n+1]-x<700?n+1:n;
   if(!edge || x-starts[edge]>=700){
-    district(c,n,t,v,x);
-    return districts[n];
+    drawDistrict(c,themes[n],t,v,x);
+    return themes[n];
   }
   const u=(x-starts[edge]+700)/1400;
   c.save();
-  c.globalAlpha=1-u;district(c,edge-1,t,v,x);
-  c.globalAlpha=u;district(c,edge,t,v,x);
+  c.globalAlpha=1-u;drawDistrict(c,themes[edge-1],t,v,x);
+  c.globalAlpha=u;drawDistrict(c,themes[edge],t,v,x);
   c.restore();
-  return districts[n];
+  return themes[n];
 }
 function storm(c,t,v,scene,sweep,level,starts){
-  const long=level===1 && starts?.length===5;
+  const long=starts?.length===5;
   // The skyline pans with the player. The viaduct pillars pass at train speed.
   const pan=long?129*(1-cos(sweep/3800)):Math.min(sweep*.08,259);
   // Grade the skyline during its existing atlas draw, before the emitters.
   c.tile('sky',-pan,-89,1220,686,'#b3a5d6');
   let palette=weather[level];
-  if(long)palette=districtBlend(c,t,v,sweep+310,starts);
+  if(long)palette=districtBlend(c,t,v,sweep+310,starts,districts[level]);
   else{
     box(c,palette.wash,0,0,960,540);
     skyline(c,t,v,sweep,level);
   }
   const a=mod(t,5.4),seed=Math.floor(t/5.4);
-  if(level!==1 && a<2.1){
+  if(level!==1 && palette.rain && a<2.1){
     const x=365+noise(seed)*450;
     c.save();c.globalAlpha=(1-a/2.1)**2;
     glow(c,x,122,205,'#e48cff99');
@@ -230,7 +351,7 @@ function storm(c,t,v,scene,sweep,level,starts){
     }
     c.restore();
   }
-  if(level!==1 && a<1.6 && !reduced?.matches)glow(c,365+noise(seed)*450,170,345,'#b177ff'+Math.round(75*(1-a/1.6)**2).toString(16).padStart(2,'0'));
+  if(level!==1 && palette.rain && a<1.6 && !reduced?.matches)glow(c,365+noise(seed)*450,170,345,'#b177ff'+Math.round(75*(1-a/1.6)**2).toString(16).padStart(2,'0'));
   // Fast foreground streaks and a rain-slick track.
   for(let i=0;i<17;i++){
     const x=mod(noise(404+i)*1150-v*(.7+noise(i)*.45),1150)-160;
@@ -930,7 +1051,7 @@ export function draw(ctx,state){
       support(c,x+w,y,1,s.extension,t);
     }
     const gap=s.platforms[i+1]?s.platforms[i+1][0]-x-w:0;
-    if(x<s.camera+1100 && x+w+gap>s.camera-100)car(c,x,y,w,t,level===1?(carTextures[w]??0):i,s.camera,gap,palette.rim);
+    if(x<s.camera+1100 && x+w+gap>s.camera-100)car(c,x,y,w,t,carTextures[w]??0,s.camera,gap,palette.rim);
   });
   // A short contact shadow and reflected blade light stay on the wet roof.
   for(const [x,y,w] of s.platforms){

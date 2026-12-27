@@ -1,8 +1,8 @@
 const stops = [
   {name:'Uppvaknandet', x:129, y:294, hint:'3–5 min  ·  Tre kontrollpunkter'},
-  {name:'Full fart', x:357, y:201, hint:'Rusa förbi farorna!'},
-  {name:'Kortslutning', x:598, y:283, hint:'Slå tillbaka skotten!'},
-  {name:'Järnjätten', x:828, y:173, hint:'Besegra Järnjätten!'}
+  {name:'Full fart', x:357, y:201, hint:'3–5 min  ·  Fartportar och pressar'},
+  {name:'Kortslutning', x:598, y:283, hint:'3–5 min  ·  Slå tillbaka skotten!'},
+  {name:'Järnjätten', x:828, y:173, hint:'3–5 min  ·  Besegra Järnjätten!'}
 ];
 const gear = '<svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M12 1h8l1 5 4-2 5 6-4 3 5 1v6l-5 1 3 4-5 5-4-3-1 4h-7l-1-5-4 3-5-5 3-4-5-1v-6l5-1-3-4 5-5 4 3zm4 9a6 6 0 1 0 0 12 6 6 0 1 0 0-12"/></svg>';
 const lock = '<svg aria-hidden="true" viewBox="0 0 40 44"><path d="M10 19v-5a10 10 0 0 1 20 0v5" stroke="currentColor" fill="none" stroke-width="5"/><path fill-rule="evenodd" fill="currentColor" d="M4 17h32v24H4zM18 30v5h4v-5a4 4 0 1 0-4 0"/></svg>';
@@ -85,7 +85,7 @@ export function createMap(root,select,back){
       else button.removeAttribute('aria-current');
     });
     map.querySelector('.route-detail b').textContent='1–'+level+'   '+stops[level-1].name;
-    map.querySelector('.route-detail span').textContent=progress.best[3] && level===4
+    map.querySelector('.route-detail span').textContent=progress.chapterComplete && level===4
       ? 'Nästa kapitel  ·  Neonhamnen'
       : progress.best[level-1] ? 'Slå ditt rekord!' : stops[level-1].hint;
     start.setAttribute('aria-label','Spela '+stops[level-1].name);
@@ -93,7 +93,7 @@ export function createMap(root,select,back){
   return {
     show(data,level){
       progress=data;
-      map.querySelector('.route-port').hidden=!data.best[3];
+      map.querySelector('.route-port').hidden=!data.chapterComplete;
       let total=0;
       buttons.forEach((button,i)=>{
         const cs=data.best[i],mask=data.gears[i];

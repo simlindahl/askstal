@@ -6,11 +6,23 @@ Sikta på 3–5 minuters aktiv speltid per bana vid ett normalt genomspel utan o
 
 Rekordförsök får gå snabbare. Behåll rörelsehastigheten och bygg ut banorna med varierade avsnitt, kontrollpunkter och valfria genvägar. Undvik påtvingad väntan.
 
-Uppvaknandet är första fullängdsbanan. Dess 80 vagnar går från stationen över taken och Stormbron, genom tunneln till kraftverket. Tre kontrollpunkter fyller på liv och registrerar mellantider. Dubbelhopp genom sex turkosa fartportar ger en snabbare väg.
+Alla fyra banor i Stormexpressen har nu 80 vagnar, fem avsnitt, tre kugghjul och tre kontrollpunkter. Kontrollpunkterna fyller på liv och registrerar mellantider. Dubbelhopp genom turkosa fartportar ger en snabbare väg. Sista kontrollpunkten på Järnjätten ligger på vagnen före bossarenan.
 
-I det automatiserade testet vid 48 spelsteg per sekund tog huvudvägen 3:26,17 med alla kugghjul och utan fall. Vägen genom alla fartportar tog 3:20,42. De korta banornas övriga rekord och alla tidigare upplåsningar följer med. Den första banans gamla rekord ligger kvar i den tidigare sparfilen och används inte som jämförelse.
+### Automatiserade genomspel
 
-Nästa steg är speltest med Elliot. Mät flera genomspel på Galaxy Tab, skilj vanliga lopp från rekordförsök och kontrollera att varje avsnitt tillför något. Använd resultatet för att justera övriga tre banor innan arbetet med Neonhamnen börjar.
+Kör `dotnet run --project Tests -c Release`. Testet räknar 48 spelsteg per sekund och inkluderar träffarnas tidsfördröjning samt bosskampen. Tiderna nedan är exempel med alla kugghjul och utan fall. De är inga krav på spelarens hastighet.
+
+| Bana | Vanlig väg | Med fartportar |
+| --- | ---: | ---: |
+| Uppvaknandet | 3:26,17 | 3:20,42 |
+| Full fart | 3:31,35 | 3:17,48 |
+| Kortslutning | 3:27,15 | 3:20,35 |
+| Järnjätten | 3:33,06 | 3:25,98 |
+| Hela kapitlet | 13:57,73 | 13:24,23 |
+
+Sparformat v3 behåller upplåsningar, kugghjul och avklarat kapitel. Tiden för fullängdsversionen av Uppvaknandet följer med från v2. Tider från kortbanorna finns kvar i sina gamla sparposter och används inte som rekord på de nya banorna.
+
+Nästa steg är speltest med Elliot på Galaxy Tab. Följ särskilt hur han läser pressarnas varningar, hanterar skotten och orkar med sträckan fram till bossen.
 
 ## Etapp 1 · Spelkänsla och personbästa
 

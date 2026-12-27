@@ -34,3 +34,17 @@ feedback.update({...long,p:{...long.p,x:40006}},dt);
 assert.ok(feedback.view().camera>=39690,'Follow the train beyond the old finish');
 const windowShift=interpolate(long,{...long,platforms:[[40000,410,600],[41000,430,700]]},.5);
 assert.deepEqual(windowShift.platforms,[[40000,405,600],[41000,430,700]]);
+
+import {inArena,hud} from '../Game/wwwroot/hud.mjs';
+const finale={...long,level:4,foes:[{kind:'boss',phase:1}],checkpoints:[13000,36000,62000]};
+assert.equal(inArena(finale),false);
+const arena={...finale,p:{...finale.p,x:finale.exit-870}};
+assert.equal(inArena(arena),true);
+assert.equal(inArena({...arena,foes:[]}),false);
+const labels=[];
+const ctx={save(){},restore(){},translate(){},transform(){},fillRect(){},fillText(t){labels.push(t)}};
+hud(ctx,{...finale,foes:[]},0);
+assert.deepEqual(labels,[]);
+hud(ctx,arena,0);
+hud(ctx,{...arena,foes:[]},0);
+assert.deepEqual(labels,['JÄRNJÄTTEN   /   FAS 1','TILL LOKET  →']);

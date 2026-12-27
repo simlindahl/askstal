@@ -17,18 +17,30 @@ public sealed class Run
     static AttackPattern Phase(double warning, double speed, double[] volleys) =>
         new(new EnemyBehavior(315, 58, speed, 460, 110, 115, warning, .24, .36),
             140, ShotSpeed: 294, ShotOffsets: volleys);
-    Fighter[] Spawn() => level switch
+    Fighter Giant() => new(Exit-370, 6, Phase(.70, 145, []), Phase(.55, 190, [-30]), Phase(.44, 240, [-30,-90]));
+    Fighter[] Spawn()
     {
-        1 => new[] { 2, 6, 9, 12, 14, 17, 18, 22, 24, 27, 31, 33, 38, 42, 44, 47, 49, 52, 55, 58, 61, 62, 65, 67, 70, 72, 75, 76, 78 }
-            .Select(i => Scout((int)(roofs[i].Left + roofs[i].Right)/2 + 60)).ToArray(),
-        2 => [Scout(440), Scout(1310), Scout(2820)],
-        3 => [Gunner(645), Scout(1200), Gunner(2310), Scout(2900), Gunner(3770)],
-        _ => [
-            Scout(445), Scout(1330), Scout(1960), Scout(2860),
-            new(3610, 6, Phase(.70, 145, []), Phase(.55, 190, [-30]), Phase(.44, 240, [-30,-90]))
-        ]
-    };
+        if(shortCourse) return [Scout(445), Scout(1330), Scout(1960), Scout(2860), Giant()];
+        int[] scouts = level switch
+        {
+            1 => [2,6,9,12,14,17,18,22,24,27,31,33,38,42,44,47,49,52,55,58,61,62,65,67,70,72,75,76,78],
+            2 => [2,5,8,11,14,17,19,22,25,30,34,36,39,42,45,48,51,54,57,60,63,66,68,71,74,78],
+            3 => [2,7,9,14,18,22,27,31,35,38,40,45,49,51,56,60,64,69,72,76],
+            _ => [1,3,5,8,11,14,17,18,21,24,26,29,33,35,38,41,43,47,50,53,56,57,61,63,66,70,73,75,77]
+        };
+        int[] gunners = level switch
+        {
+            3 => [4,11,16,20,24,26,29,33,37,42,46,48,52,55,59,62,65,67,71,74,78],
+            4 => [12,16,22,27,32,40,46,52,55,59,64,68,74],
+            _ => []
+        };
+        int Home(int i) => (int)(roofs[i].Left+roofs[i].Right)/2 + 60;
+        var drones = scouts.Select(i=>Scout(Home(i))).Concat(gunners.Select(i=>Gunner(Home(i))));
+        return level==4 ? drones.Append(Giant()).ToArray() : drones.ToArray();
+    }
 
+    readonly bool shortCourse;
+    readonly int[] arcs, presses;
     readonly int level, Exit;
     readonly int[] checkpoints, sections;
     readonly int[] flagCars;
@@ -66,24 +78,68 @@ public sealed class Run
         new(1030,420,100), new(540,420,115,38), new(645,390,105), new(760,410,120),
         new(750,420,0), new(540,420,110), new(1030,390,90), new(1030,418,0)
     ];
+
+    // Four cars per phrase. The lead roof is always stationary for safe recovery.
+    // Neighbouring groups are separated by a jump, so their order can change.
+    enum Phrase { Straight, Steps, Lift, Dive, Chase, Pair, Surge, Mill, Ramp, Gauntlet, Arena }
+    static Car[] PhraseCars(Phrase phrase) => phrase switch
+    {
+        Phrase.Straight => [new(760,430,0),new(1030,430,95),new(645,400,0),new(750,400,115)],
+        Phrase.Steps => [new(645,425,105),new(540,390,90),new(760,360,90),new(750,390,115)],
+        Phrase.Lift => [new(760,405,95),new(540,405,95,36),new(750,395,110),new(645,400,100,29)],
+        Phrase.Dive => [new(750,380,125),new(760,410,0),new(540,410,90),new(1030,430,95)],
+        Phrase.Chase => [new(1030,415,120),new(645,390,0),new(540,390,115),new(760,405,115)],
+        Phrase.Pair => [new(645,415,90),new(645,390,95),new(645,405,105),new(645,380,120)],
+        Phrase.Surge => [new(760,420,95),new(750,400,105,24),new(645,405,95,30),new(760,405,115)],
+        Phrase.Mill => [new(1030,415,105),new(750,385,120),new(540,410,100),new(760,410,105)],
+        Phrase.Ramp => [new(540,405,90),new(540,390,85),new(540,380,110),new(1030,380,115)],
+        Phrase.Gauntlet => [new(750,405,115),new(540,400,105,28),new(760,400,110),new(1030,415,105)],
+        Phrase.Arena => [new(645,420,105),new(760,390,85),new(645,420,110),new(1030,418,0)],
+        _ => throw new ArgumentOutOfRangeException(nameof(phrase))
+    };
+
+    static Car[] Convoy(int level)
+    {
+        Phrase[] order = level switch
+        {
+            2 => [
+                Phrase.Straight, Phrase.Chase, Phrase.Dive, Phrase.Straight,
+                Phrase.Lift, Phrase.Surge, Phrase.Chase, Phrase.Lift,
+                Phrase.Mill, Phrase.Chase, Phrase.Mill, Phrase.Gauntlet,
+                Phrase.Steps, Phrase.Lift, Phrase.Ramp, Phrase.Dive,
+                Phrase.Surge, Phrase.Straight, Phrase.Lift, Phrase.Arena],
+            3 => [
+                Phrase.Straight, Phrase.Steps, Phrase.Pair, Phrase.Dive,
+                Phrase.Chase, Phrase.Mill, Phrase.Ramp, Phrase.Straight,
+                Phrase.Pair, Phrase.Surge, Phrase.Lift, Phrase.Steps,
+                Phrase.Ramp, Phrase.Pair, Phrase.Chase, Phrase.Gauntlet,
+                Phrase.Lift, Phrase.Steps, Phrase.Mill, Phrase.Arena],
+            4 => [
+                Phrase.Straight, Phrase.Ramp, Phrase.Mill, Phrase.Pair,
+                Phrase.Steps, Phrase.Dive, Phrase.Gauntlet, Phrase.Chase,
+                Phrase.Mill, Phrase.Surge, Phrase.Pair, Phrase.Mill,
+                Phrase.Lift, Phrase.Steps, Phrase.Chase, Phrase.Pair,
+                Phrase.Gauntlet, Phrase.Straight, Phrase.Ramp, Phrase.Arena],
+            _ => throw new ArgumentOutOfRangeException(nameof(level))
+        };
+        return order.SelectMany(PhraseCars).ToArray();
+    }
+
     readonly Platform[] roofs, supports, enemyRoofs;
     readonly (int X, int Y)[] gearSpots;
     readonly PlatformMotor body;
     int assist = -1, missed = -1, lastRoof, collected;
 
-    public Run(int level = 4)
+    // Compact deterministic fixture for the combat and movement regression suite.
+    internal Run() : this(4,true) {}
+    public Run(int level) : this(level,false) {}
+    Run(int level, bool shortCourse)
     {
         this.level = level;
-        var cars = level switch
-        {
-            1 => Awakening(),
-            2 => ShortRoute(125,155,140,175,true),
-            3 => ShortRoute(150,100,165,90),
-            4 => ShortRoute(95,120,110,90),
-            _ => throw new ArgumentOutOfRangeException(nameof(level))
-        };
-        static Car[] ShortRoute(int a, int b, int c, int d, bool lifts=false) =>
-            [new(760,430,a),new(645,390,b,lifts ? 40 : 0),new(750,420,c),new(540,370,d,lifts ? 50 : 0),new(1030,418,0)];
+        this.shortCourse = shortCourse;
+        Car[] cars = shortCourse
+            ? [new(760,430,95),new(645,390,120),new(750,420,110),new(540,370,90),new(1030,418,0)]
+            : level==1 ? Awakening() : Convoy(level);
         roofs = new Platform[cars.Length];
         int x = 0;
         for(int i=0;i<cars.Length;i++)
@@ -92,13 +148,33 @@ public sealed class Run
             roofs[i] = new(x, x+width, Height-y, lift, i%4==1 ? 2.8 : 3.6, OneWay:true);
             x += width + gap;
         }
-        Exit = level==1 ? x-160 : 3980;
-        flagCars = level==1 ? [20,40,60] : [2];
+        Exit = shortCourse ? 3980 : x-160;
+        flagCars = shortCourse ? [2] : level==4 ? [24,52,78] : [20,40,60];
         checkpoints = flagCars.Select(i => (int)roofs[i].Left+90).ToArray();
-        sections = level==1 ? [0,(int)roofs[12].Left,(int)roofs[27].Left,(int)roofs[47].Left,(int)roofs[67].Left] : [0];
-        if(level==1)
-            boosts = new[] { 13, 25, 36, 54, 66, 77 }
-                .Select(i=>new Boost((int)roofs[i].Right-90, cars[i].Y-210)).ToArray();
+        int[] starts = shortCourse ? [0] : level==1 ? [0,12,27,47,67] : [0,16,32,48,64];
+        sections = starts.Select(i=>(int)roofs[i].Left).ToArray();
+        int[] rings = level switch
+        {
+            1 => [13,25,36,54,66,77],
+            2 => [1,4,10,14,18,24,30,35,42,48,54,58,66,69,72,77],
+            3 => [6,17,31,44,57,66,73],
+            _ => [4,15,20,30,38,49,57,67]
+        };
+        if(!shortCourse)
+            boosts = rings.Select(i=>new Boost((int)roofs[i].Right-90, cars[i].Y-210)).ToArray();
+        arcs = level switch
+        {
+            1 => [48,51,53,56,59,63,64,68,71,74,77],
+            2 => [],
+            3 => [1,4,7,9,11,13,16,19,22,27,30,32,33,35,37,39,40,42,45,47,49,51,54,57,59,62,64,66,67,70,72,75,77],
+            _ => [4,7,10,13,16,22,25,27,30,34,38,40,42,46,48,51,53,58,61,64,66,70,73,76]
+        };
+        presses = level switch
+        {
+            2 => [12,23,29,32,33,37,40,43,47,51,59,65,68,74],
+            4 => [2,6,9,15,23,31,32,35,39,44,47,52,60,67,71],
+            _ => []
+        };
         // Feed the motor foot-point bounds, allowing 10 px for the boot at either edge.
         var surfaces = roofs.Select(r => r with {Left=r.Left-10, Right=r.Right+10}).ToArray();
         supports = surfaces.Select(r => r with {Left=r.Left-Extension, Right=r.Right+Extension}).ToArray();
@@ -109,12 +185,13 @@ public sealed class Run
         // Respawn always recreates the same formation. Cache the car under each enemy.
         enemyRoofs = enemies.Select(e=>roofs.Single(r=>e.Home>=r.Left && e.Home<r.Right)).ToArray();
         ApplySupport();
-        gearSpots = level switch
+        (int,int) AboveGap(int i) => ((int)roofs[i].Right+45, cars[i].Y-160);
+        gearSpots = shortCourse ? [(810,265),(1540,225),(3040,205)] : level switch
         {
             1 => [(325,400),((int)roofs[32].Right+55,250),((int)roofs[71].Right+50,245)],
-            2 => [(840,260),(1650,180),(3190,190)],
-            3 => [(830,260),(2520,255),(3540,388)],
-            _ => [(810,265),(1540,225),(3040,205)]
+            2 => [AboveGap(7),AboveGap(38),AboveGap(64)],
+            3 => [AboveGap(11),AboveGap(36),AboveGap(68)],
+            _ => [AboveGap(8),AboveGap(41),AboveGap(72)]
         };
     }
 
@@ -213,13 +290,13 @@ public sealed class Run
         var p = new {x=body.X, y=Height-body.Y, vx=body.Vx, vy=-body.Vy, face, hp=health.Points,
             combo, braking, airJump, landing, hurt, maxHp=MaxHp, dash=this.dash, cool, swing, safe=health.InvulnerableFor, grounded=body.Grounded};
         int first=0, end=roofs.Length;
-        if(level==1)
+        if(!shortCourse)
         {
             while(first<end && roofs[first].Right<body.X-1900) first++;
             while(end>first && roofs[end-1].Left>body.X+1900) end--;
         }
         var foes = Enumerable.Range(0,enemies.Length)
-            .Where(i=>enemies[i].Hp>0 && (level!=1 || Math.Abs(enemies[i].X-body.X)<1300))
+            .Where(i=>enemies[i].Hp>0 && (shortCourse || Math.Abs(enemies[i].X-body.X)<1300))
             .Select(id => {
             var e = enemies[id];
             return new {
@@ -243,43 +320,36 @@ public sealed class Run
     double Y(int i) => Height-enemyRoofs[i].HeightAt(body.Time)-enemies[i].Elevation(time);
     public readonly record struct Trap(string Kind, double X, double Y, double W, double H, bool Active, bool Warning);
 
-    static readonly int[] ElectricCars = [48, 51, 53, 56, 59, 63, 64, 68, 71, 74, 77];
     Trap[] Traps()
     {
-        if(level==1)
+        if(!shortCourse)
         {
-            if(body.X<sections[3]-1200) return [];
-            var traps=new List<Trap>(2);
-            foreach(int i in ElectricCars)
+            List<Trap>? traps=null;
+            foreach(int i in arcs)
             {
                 var roof=roofs[i];
                 if(Math.Abs(body.X-roof.Right)>1200) continue;
                 var pulse=HazardMotion.Pulse((time+i*.31)%2.8/2.8,.28,.30);
-                traps.Add(new("arc",roof.Right+14,Height-roof.Height-33,48,66,pulse.Active,pulse.Warning));
+                (traps??=[]).Add(new("arc",roof.Right+14,Height-roof.HeightAt(body.Time)-33,48,66,pulse.Active,pulse.Warning));
             }
-            return traps.ToArray();
-        }
-        if(level==2)
-        {
-            var first=time%2.8/2.8;
-            var second=(time+.95)%2.4/2.4;
-            return [
-                new("press",2150,80+303*HazardMotion.Crusher(first),98,74,true,first>=.80),
-                new("press",3660,80+301*HazardMotion.Crusher(second),98,74,true,second>=.80)
-            ];
+            foreach(int i in presses)
+            {
+                var roof=roofs[i];
+                double x=(roof.Left+roof.Right)/2;
+                if(Math.Abs(body.X-x)>1200)continue;
+                double cycle=2.6+.2*(i%3);
+                double phase=((time+.71*i)%cycle)/cycle;
+                double y=80+(Height-roof.HeightAt(body.Time)-117)*HazardMotion.Crusher(phase);
+                (traps??=[]).Add(new("press",x,y,98,74,true,phase>=.80));
+            }
+            return traps?.ToArray()??[];
         }
         var a = HazardMotion.Pulse(time%2.6/2.6,.30,.23);
         var b = HazardMotion.Pulse((time+.6)%2/2,.36,.25);
-        if(level==3) return [
-            new("arc",1360,357,64,66,a.Active,a.Warning),
-            new("arc",2040,387,54,66,b.Active,b.Warning),
-            new("arc",3030,337,64,66,a.Active,a.Warning),
-            new("arc",3450,385,54,66,b.Active,b.Warning)
-        ];
-        var phase = time%3/3;
+        var cyclePhase = time%3/3;
         return [
             new("arc",1100,357,46,66,a.Active,a.Warning),
-            new("press",2220,80+303*HazardMotion.Crusher(phase),98,74,true,phase>=.80),
+            new("press",2220,80+303*HazardMotion.Crusher(cyclePhase),98,74,true,cyclePhase>=.80),
             new("arc",2660,333,48,74,b.Active,b.Warning)
         ];
     }
@@ -344,12 +414,12 @@ public sealed class Run
             return;
         }
         CollectGears(y);
-        if (level==1 && body.Grounded && lastRoof%4==0 && body.X>=roofs[lastRoof].Left+90)
+        if (!shortCourse && body.Grounded && lastRoof%4==0 && body.X>=roofs[lastRoof].Left+90)
             safetyCar=Math.Max(safetyCar,lastRoof);
         if (checkpoint<checkpoints.Length && body.X>=checkpoints[checkpoint] && body.Grounded)
         {
             safetyCar=flagCars[checkpoint++];
-            if(level==1) health=new(MaxHp,1.65);
+            if(!shortCourse) health=new(MaxHp,1.65);
             sounds.Add("checkpoint");
         }
         foreach (var t in Traps())
@@ -359,7 +429,7 @@ public sealed class Run
         for (int i=shots.Count-1;i>=0;i--)
         {
             var s = shots[i] = shots[i].Move(dt);
-            if (s.X<(level==4 ? 3110 : 0) || s.X>Exit+160) shots.RemoveAt(i);
+            if (s.X<(shortCourse ? 3110 : 0) || s.X>Exit+160 || Math.Abs(s.X-body.X)>1300) shots.RemoveAt(i);
             else if (swing>.06 && Blade.Hits(s.X-body.X,s.Y-y+27,face))
             {
                 shots.RemoveAt(i);
@@ -376,7 +446,7 @@ public sealed class Run
         for (int i=0;i<enemies.Length && mode=="run";i++)
         {
             var e = enemies[i];
-            if (e.Hp==0 || (level==1 && Math.Abs(e.Home-body.X)>1300)) continue;
+            if (e.Hp==0 || (!shortCourse && Math.Abs(e.Home-body.X)>1300)) continue;
             var before = e.State;
             int count = shots.Count;
             double offset = Y(i)-y + (IsBoss(i) ? 0 : 27);

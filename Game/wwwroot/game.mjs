@@ -114,8 +114,33 @@ export async function start(sim) {
   const routes=el('routes'),again=el('again'),next=el('next'),result=el('result');
   const track=el('track'),timer=track.querySelector('b'),gears=track.querySelectorAll('em');
   let level=progress.unlocked,ticks=0,split=null,splits=[],verdict,wonAt=0,previous,current;
-  const sections=['Stationen','Över taken','Stormbron','Tunneln','Kraftverket'];
-  const tips=['Strömmen är borta! Rädda tåget.','Dubbelhoppa genom fartportarna!','Se upp för rörliga tak!','Hoppa över elen!','Sista spurten!'];
+  const routesByLevel=[
+    [
+      ['Stationen','Strömmen är borta! Rädda tåget.'],
+      ['Över taken','Dubbelhoppa genom fartportarna!'],
+      ['Stormbron','Se upp för rörliga tak!'],
+      ['Tunneln','Hoppa över elen!'],
+      ['Kraftverket','Sista spurten!']
+    ],[
+      ['Startsträckan','Rusa över taken!'],
+      ['Hissarna','Hoppa när taket stiger!'],
+      ['Presshallen','Se upp för pressarna!'],
+      ['Luftspåret','Ta fart med ett dubbelhopp!'],
+      ['Slutspurten','Full fart mot porten!']
+    ],[
+      ['Ställverket','Hoppa över elen!'],
+      ['Skottlinjen','Slå tillbaka skotten!'],
+      ['Elbron','Håll koll på blixtarna!'],
+      ['Relästationen','Parera för att ladda rusningen!'],
+      ['Blixtfältet','Sista biten genom stormen!']
+    ],[
+      ['Gjuteriet','Hitta Järnjätten!'],
+      ['Belägringen','Se upp för vakterna!'],
+      ['Smältugnen','Håll dig på taken!'],
+      ['Förtruppen','Slå dig fram till loket!'],
+      ['Järnjätten','Slå till när skölden öppnas!']
+    ]
+  ];
   function caption(title,hint){
     const intro=el('intro'),tip=document.createElement('span');
     intro.textContent=title;
@@ -136,9 +161,11 @@ export async function start(sim) {
   function paintTime(){
     timer.textContent=clock(elapsed());
     for(let i=0;i<3;i++)gears[i].classList.toggle('found',!!(frame.collected&(1<<i)));
-    if(level===1 && frame.section>section){
+    if(frame.section>section){
       section=frame.section;
-      caption(section+' / 5   '+sections[section-1].toUpperCase(),tips[section-1]);
+      const route=routesByLevel[level-1];
+      const [name,hint]=route[section-1];
+      caption(section+' / '+route.length+'   '+name.toUpperCase(),hint);
       captionUntil=ticks+simulationHz*1.65;
     }
     el('intro').classList.toggle('active',ticks<captionUntil && (split==null || elapsed()-split>=165));
@@ -156,7 +183,7 @@ export async function start(sim) {
     const best=progress.best[level-1];
     track.querySelector('span').textContent=best?'★ '+clock(best):'1–'+level;
     el('split').textContent='';
-    caption(stageName(),[tips[0],'Rusa över taken!','Slå tillbaka skotten!','Stoppa Järnjätten!'][level-1]);
+    caption(stageName(),routesByLevel[level-1][0][1]);
     paintTime();show('run');
   }
   function show(mode) {
@@ -253,9 +280,9 @@ export async function start(sim) {
         split=elapsed();
         const index=frame.checkpoint-1;
         splits[index]=split;
-        const bestSplits=progress.splits[level-1];
-        const target=Array.isArray(bestSplits)?bestSplits[index]:bestSplits;
-        el('split').textContent=level===1?frame.checkpoint+' / 3   '+clock(split):'';
+        const target=progress.splits[level-1]?.[index];
+        el('split').textContent=frame.checkpoint+' / '+frame.checkpoints.length+'   '+clock(split);
+        el('split').style.background='';
         if(target){
           const delta=split-target;
           el('split').textContent=delta===0?'LIKA!':(delta<0?'FÖRE  −':'EFTER  +')+clock(Math.abs(delta));
@@ -264,7 +291,7 @@ export async function start(sim) {
       }
       if(frame.mode==='won'){
         wonAt=performance.now();
-        verdict=finish(progress,level,elapsed(),frame.collected,level===1?splits:split);
+        verdict=finish(progress,level,elapsed(),frame.collected,splits);
         if(verdict.record)events.push('record');
       }
       paintTime();

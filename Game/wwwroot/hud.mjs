@@ -11,7 +11,7 @@ function meter(c,x,y,width,n,total,color) {
   }
   c.restore();
 }
-export const inArena=s=>s.p.x>=3110 && s.foes.some(f=>f.kind==='boss');
+export const inArena=s=>s.level===4 && s.p.x>=s.exit-870 && s.foes.some(f=>f.kind==='boss');
 export function hud(c,s,flag) {
   c.save();
   meter(c,33,26,168,s.p.hp,s.p.maxHp,'#ffbf13');
@@ -33,7 +33,7 @@ export function hud(c,s,flag) {
     });
     c.fillStyle='#ffcb33';
     c.fillRect(643,23,5,20);
-    if(flag>s.time || (!boss && s.level===4)){
+    if(flag>s.time || (!boss && s.level===4 && s.p.x>=s.exit-870)){
       c.textAlign='center';c.font='900 18px Arial';
       c.fillStyle='#10182b';c.fillRect(350,58,260,34);
       c.fillStyle='#ffbf13';c.fillText(flag>s.time?'KONTROLLPUNKT!':'TILL LOKET  →',480,81);
