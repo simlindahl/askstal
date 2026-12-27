@@ -23,10 +23,21 @@ async function test(browser, {name, ...options}) {
     if (output) await page.screenshot({path:path.join(output, name+'-'+label+'.png')});
   };
   const key = value => page.keyboard.press(value);
+  // Observe actual Web Audio playback, ignoring the short effects.
+  await page.addInitScript(()=>{
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const result=start.apply(this,args);
+      if(this.loop && this.buffer.duration>30)window.scoreVoice=this;
+      return result;
+    };
+  });
   const musicPlaying = () => page.waitForFunction(() => {
-    const track = document.querySelector('#music');
-    return track.loop && !track.paused && track.currentTime > .05 && track.volume > 0;
-  }, null, {timeout:10000});
+    const voice=window.scoreVoice;
+    return voice?.context.state==='running' && voice.context.currentTime>.05 &&
+      voice.loopStart===1 && voice.loopEnd>94;
+  }, null, {timeout:15000});
+  const silent = () => page.waitForFunction(()=>window.scoreVoice.context.state==='suspended');
   const jump = () => options.hasTouch ? control('jump').tap() : key('Space');
   const pause = () => options.hasTouch ? control('pause').tap() : key('Escape');
   try {
@@ -38,7 +49,7 @@ async function test(browser, {name, ...options}) {
     await musicPlaying();
     const toggle = () => options.hasTouch ? page.locator('#sound').tap() : key('m');
     await toggle();
-    assert.ok(await page.locator('#music').evaluate(track => track.paused));
+    await silent();
     await toggle();
     await musicPlaying();
     const box = await page.locator('main canvas').first().boundingBox();
@@ -63,7 +74,7 @@ async function test(browser, {name, ...options}) {
     await shot('run');
     await pause();
     await mode('pause');
-    assert.ok(await page.locator('#music').evaluate(track => track.paused));
+    await silent();
     await shot('pause');
     await pause();
     await mode('run');
@@ -77,6 +88,18 @@ async function test(browser, {name, ...options}) {
     await mode('title');
     await jump();
     await mode('run');
+    await musicPlaying();
+    await pause();
+    await mode('pause');
+    await silent();
+    // Decode and switch both arrangements from the offline cache.
+    await page.evaluate(async()=>{
+      const {createScore}=await import('./score.mjs');
+      window.testScore=createScore();
+      window.testScore.sync('jarnjatten',true);
+    });
+    await page.waitForFunction(()=>window.scoreVoice.loopEnd<48 && window.scoreVoice.context.state==='running');
+    await page.evaluate(()=>window.testScore.sync('askjagaren',true));
     await musicPlaying();
     assert.deepEqual(errors, []);
     console.log(name+' passed: title, gameplay, pause/resume and offline restart');

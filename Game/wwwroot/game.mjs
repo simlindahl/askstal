@@ -1,3 +1,4 @@
+import {createScore} from './score.mjs';
 import {draw} from './render.mjs';
 import {createInput} from './runtime/input.mjs';
 import {createLoop} from './runtime/loop.mjs';
@@ -30,13 +31,14 @@ function meter(c,x,y,width,n,total,color) {
   }
   c.restore();
 }
+const inArena=s=>s.p.x>=3110 && s.foes.some(f=>f.kind==='boss');
 function hud(c,s,flag) {
   c.save();
   meter(c,33,26,168,s.p.hp,s.p.maxHp,'#ffca35');
   c.fillStyle='#0c1529'; c.fillRect(23,49,177,9);
   c.fillStyle='#53fff4'; c.fillRect(25,51,173*Math.max(0,1-s.p.cool/.8),5);
   const boss=s.foes.find(f=>f.kind==='boss');
-  if(boss && s.p.x>=3110){
+  if(inArena(s)){
     c.fillStyle='#0c1529';c.fillRect(348,15,264,32);
     c.textAlign='center';c.font='bold 17px monospace';c.fillStyle='#fff';
     c.fillText('JÄRNJÄTTEN   /   FAS '+boss.phase,480,36);
@@ -62,21 +64,15 @@ export function start(sim) {
   let frame=step(0,0,false,false,false,false), flag=0, events=[], requestPause=false;
   const effects=createEffects(cues);
   const sound=root.querySelector('#sound');
-  const music=document.querySelector('#music');
-  music.volume=.38;
+  const music=createScore();
+  let arena=false;
   function syncMusic(){
-    if(root.dataset.mode!=='run' || document.hidden || requestPause ||
-       sound.getAttribute('aria-pressed')!=='true'){
-      music.pause();
-    }else if(music.paused){
-      // A controller may start the game before the browser allows audio.
-      music.play().catch(error=>{
-        if(!['AbortError','NotAllowedError'].includes(error.name))console.warn(error);
-      });
-    }
+    music.sync(arena?'jarnjatten':'askjagaren',root.dataset.mode==='run' &&
+      !document.hidden && !requestPause && sound.getAttribute('aria-pressed')==='true');
   }
   function unlockAudio(){
     effects.unlock();
+    if(sound.getAttribute('aria-pressed')==='true')music.unlock();
     syncMusic();
   }
   function toggleSound(){
@@ -95,7 +91,7 @@ export function start(sim) {
   function show(mode) {
     if(mode===root.dataset.mode)return;
     root.dataset.mode=mode;
-    if(mode==='lost'||mode==='won')music.currentTime=0;
+    if(mode==='lost'||mode==='won')music.reset();
     syncMusic();
     const run=mode==='run';
     (run?go:air).removeAttribute('data-action');
@@ -110,7 +106,7 @@ export function start(sim) {
   }
   function suspend(){
     if(root.dataset.mode==='run')requestPause=true;
-    music.pause();
+    syncMusic();
   }
   window.addEventListener('blur',suspend);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
@@ -139,7 +135,11 @@ export function start(sim) {
         pressed.has('dash'),pressed.has('attack'),pause);
       if(mode==='lost'||mode==='won')flag=0;
       if(frame.events.includes('checkpoint'))flag=frame.time+1.4;
+      const nextArena=inArena(frame);
+      const changed=arena!==nextArena;
+      arena=nextArena;
       show(frame.mode);
+      if(changed && mode===frame.mode)syncMusic();
       events.push(...frame.events);
     },
     render(){
