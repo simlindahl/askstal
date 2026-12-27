@@ -111,6 +111,7 @@ async function test(browser, {name, ...options}) {
 }
 
 (async () => {
+  await import("./Tests/feedback.mjs");
   if (output) await fs.mkdir(output, {recursive:true});
   const browser = await chromium.launch({executablePath:process.env.CHROME_BIN || undefined});
   try {

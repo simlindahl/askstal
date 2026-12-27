@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {createFeedback} from '../Game/wwwroot/feedback.mjs';
+
+const dt=1/60;
+const state={mode:'run',time:2,p:{x:1200,vx:390},camera:890,events:['hit']};
+const feedback=createFeedback({matches:false});
+const tick=(...keys)=>feedback.step(dt,new Set(keys),'run',false);
+feedback.update(state,dt);
+assert.equal(tick('jump'),undefined);
+assert.equal(tick('attack'),undefined);
+assert.deepEqual([...tick().actions],['jump','attack']);
+assert.equal(tick().actions.size,0);
+assert.ok(feedback.view().camera>890);
+feedback.update({...state,events:['bossKill']},dt);
+assert.ok(tick('pause').actions.has('pause'));
+assert.ok(tick().dt<dt);
+for(let i=0;i<34;i++)tick();
+assert.equal(tick().dt,dt);
+const reduced=createFeedback({matches:true});
+reduced.update(state,dt);
+assert.equal(reduced.view().camera,890);
+assert.equal(reduced.step(dt,new Set(),'run',false).dt,dt);
