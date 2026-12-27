@@ -23,6 +23,10 @@ async function test(browser, {name, ...options}) {
     if (output) await page.screenshot({path:path.join(output, name+'-'+label+'.png')});
   };
   const key = value => page.keyboard.press(value);
+  const musicPlaying = () => page.waitForFunction(() => {
+    const track = document.querySelector('#music');
+    return track.loop && !track.paused && track.currentTime > .05 && track.volume > 0;
+  }, null, {timeout:10000});
   const jump = () => options.hasTouch ? control('jump').tap() : key('Space');
   const pause = () => options.hasTouch ? control('pause').tap() : key('Escape');
   try {
@@ -31,6 +35,12 @@ async function test(browser, {name, ...options}) {
     await shot('title');
     await jump();
     await mode('run');
+    await musicPlaying();
+    const toggle = () => options.hasTouch ? page.locator('#sound').tap() : key('m');
+    await toggle();
+    assert.ok(await page.locator('#music').evaluate(track => track.paused));
+    await toggle();
+    await musicPlaying();
     const box = await page.locator('main canvas').first().boundingBox();
     assert.ok(box && box.width > 0 && box.height > 0, 'Visible game canvas');
     if (options.hasTouch) {
@@ -53,10 +63,12 @@ async function test(browser, {name, ...options}) {
     await shot('run');
     await pause();
     await mode('pause');
+    assert.ok(await page.locator('#music').evaluate(track => track.paused));
     await shot('pause');
     await pause();
     await mode('run');
 
+    await musicPlaying();
     await page.waitForFunction(() => window.playkitOfflineReady === true, null, {timeout:60000});
     const context = page.context();
     await context.setOffline(true);
@@ -65,6 +77,7 @@ async function test(browser, {name, ...options}) {
     await mode('title');
     await jump();
     await mode('run');
+    await musicPlaying();
     assert.deepEqual(errors, []);
     console.log(name+' passed: title, gameplay, pause/resume and offline restart');
   } catch (e) {
