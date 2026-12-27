@@ -231,6 +231,19 @@ function hazardStripe(c,x,y,w,h){
   box(c,gold,x,y,w,h);
   for(let a=0;a<w-12;a+=21)poly(c,ink,[x+a,y+h,x+a+7,y,x+a+16,y,x+a+9,y+h]);
 }
+function support(c,x,y,side,width,t){
+  c.save();c.translate(x,y);c.scale(side,1);
+  glow(c,width/2,0,34,'#28ffc575');
+  poly(c,steel,[-3,0,width,0,width,10,0,30],3);
+  line(c,blue,3,2,23,width-3,8);
+  box(c,ink,0,0,width,10);
+  box(c,ice,0,0,width,4);
+  for(let i=3;i<width-3;i+=7)line(c,gold,2,i,8,i+3,5);
+  const a=reduced?.matches?0:2*sin(t*5);
+  line(c,ink,6,5,-12+a,width/2,-6+a,width-5,-12+a);
+  line(c,ice,3,5,-12+a,width/2,-6+a,width-5,-12+a);
+  c.restore();
+}
 function car(c,x,y,w,t,i){
   c.save();c.translate(x,y);
   const axle=480-y, base=axle+8, violet='#373053', shadow='#100c23';
@@ -356,13 +369,19 @@ function robot(c,p,t,motion={}){
     // The boot travels backwards exactly as far as the hip advances in stance.
     const phase=mod(stride+(d<0?62:0),124);
     const recovery=Math.max(0,(phase-38)/86);
-    const swingX=-19+38*recovery-12*sin(tau*recovery);
+    const swingX=-19*cos(PI*recovery);
     const footX=phase<38?19-phase:swingX;
-    const footY=-12*sin(PI*recovery)**2;
+    const footY=-8*sin(PI*recovery)**2*(1+.65*cos(PI*recovery));
     const rest=d*(9+crouch*.42);
     const x=rush?d*10-8:air?d*16:rest+(footX-rest)*run;
     const y=rush?-4:air?(d>0?-11-5*liftOff:-5+3*liftOff):footY*run;
-    const knee=x*.52+5+crouch*.45-y*.25, bend=y*.55-12+crouch*.4;
+    // Two 13 px segments. Blend back to the authored poses at rest and in the air.
+    const hip=-18+crouch, dy=y-6-hip, length=Math.hypot(x,dy);
+    const arc=Math.sqrt(Math.max(0,169-length*length/4))/Math.max(length,1);
+    // A little of the authored bend keeps the knee below the jacket on recovery.
+    const weight=rush?0:.72*run*(1-crouch/10);
+    const knee=(x*.52+5+crouch*.45-y*.25)*(1-weight)+(x*.5+dy*arc)*weight;
+    const bend=(y*.55-12+crouch*.4)*(1-weight)+(hip+dy*.5-x*arc)*weight;
     line(c,ink,8,0,-18+crouch,knee,bend,x,y-6);
     line(c,blue,2,knee,bend,x,y-6);
     dot(c,steel,knee,bend,3,1.5);
@@ -666,6 +685,10 @@ export function draw(ctx,state){
   storm(c,slow?0:t,v,scene);
   c.translate(-s.camera,0);
   s.platforms.forEach(([x,y,w],i)=>{
+    if(s.assist===i){
+      support(c,x,y,-1,s.extension,t);
+      support(c,x+w,y,1,s.extension,t);
+    }
     if(x<s.camera+1100 && x+w>s.camera-100)car(c,x,y,w,t,i);
   });
   markers(c,s,t);

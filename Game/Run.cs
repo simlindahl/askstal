@@ -22,9 +22,49 @@ public sealed class Run
     ];
 
     const double CoyoteTime = .12;
+    const int Extension = 22;
+    static readonly Platform[] Supports = Roofs.Select(b =>
+        new Platform(b[0]-10-Extension,b[0]+b[2]+10+Extension,Height-b[1],OneWay:true)).ToArray();
+    int assist = -1, missed = -1, lastRoof;
+    public Run() => ApplySupport();
+
+    void ApplySupport()
+    {
+        // Reset re-enables all surfaces, so restore the current attempt's selection.
+        for(int i=0;i<Supports.Length;i++) body.SetEnabled(Supports[i], i==assist);
+    }
+
+    void RecordFall()
+    {
+        int target = lastRoof+1;
+        if(target>=Roofs.Length || body.X<Roofs[lastRoof][0]) return;
+        if(assist==target) assist=-1; // One assisted attempt per pair of misses.
+        else if(missed==target) assist=target;
+        else { missed=target; return; }
+        missed=-1;
+    }
+
+    void TrackLanding()
+    {
+        for(int i=0;i<Roofs.Length;i++)
+        {
+            var roof=Roofs[i];
+            if(body.Y!=Height-roof[1] || body.X<roof[0]-10-Extension || body.X>roof[0]+roof[2]+10+Extension) continue;
+            lastRoof=i;
+            if(missed==i) missed=-1;
+            // Keep the extension under a stationary boot until the player reaches solid metal.
+            if(assist==i && body.X>=roof[0]+10 && body.X<=roof[0]+roof[2]-10)
+            {
+                assist=-1;
+                ApplySupport();
+            }
+            break;
+        }
+    }
+
     readonly PlatformMotor body = new(new Motion(390, 3600, 4700, 1800, 710, CoyoteTime, .14, AirJumps: 1),
         Roofs.Select(b => new Platform(b[0]-10,b[0]+b[2]+10, Height-b[1], OneWay:true))
-            .Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
+            .Concat(Supports).Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
         120, Height-430, baseline:null);
     readonly List<Shot> shots = [];
     readonly List<string> sounds = [];
@@ -47,7 +87,7 @@ public sealed class Run
         {
             if (jump)
             {
-                if (mode == "won") checkpoint = 0;
+                if (mode == "won") { checkpoint = 0; assist = missed = -1; }
                 time = 0;
                 enemies = Spawn();
                 health = new(MaxHp, 1.65);
@@ -69,7 +109,7 @@ public sealed class Run
             windup=e.Pattern.Movement.Windup
         }).Where(f=>f.hp>0).ToArray();
         return new {
-            mode, time, impact, camera=Math.Clamp(body.X-310,0,3180), p, foes, platforms=Roofs, hazards=Traps(),
+            mode, time, impact, camera=Math.Clamp(body.X-310,0,3180), p, foes, platforms=Roofs, assist, extension=Extension, hazards=Traps(),
             shots=shots.Select(s=>new{x=s.X,y=s.Y,vx=s.Vx,vy=s.Vy}).ToArray(),
             exit=Exit, checkpoint, checkpointX=Flag, events=sounds.ToArray()
         };
@@ -94,6 +134,8 @@ public sealed class Run
     void Respawn()
     {
         body.Reset(checkpoint==0 ? 120 : Flag, Height-(checkpoint==0 ? 430 : 420));
+        lastRoof=checkpoint==0 ? 0 : 2;
+        ApplySupport();
         shots.Clear();
         face = 1;
         dash = cool = swing = comboWindow = attackBuffer = landing = hurt = 0;
@@ -139,6 +181,7 @@ public sealed class Run
         }
 
         Move(dt,axis,jump,jumpHeld);
+        if(body.Grounded) TrackLanding();
         var y = Height-body.Y;
         if (y > 585)
         {
@@ -249,6 +292,7 @@ public sealed class Run
     void Damage(bool fall=false, double sourceX=0)
     {
         if ((!fall && dash>0) || !health.TryDamage(fall)) return;
+        if(fall) RecordFall();
         sounds.Add(fall ? "fall" : "hurt");
         if (health.Points==0)
         {

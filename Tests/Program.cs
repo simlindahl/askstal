@@ -141,3 +141,42 @@ Check(frame.p.vy>0,"Third press waits for a roof");
 for(int i=0;i<9 && frame.p.vy>=0;i++) frame=Tick(1);
 Check(frame.p.vy<0 && !frame.p.airJump,"Buffered launch on landing");
 Console.WriteLine("Combat, movement, input buffers, checkpoints and boss lock passed.");
+
+run=new Run();
+for(int falls=1;falls<=3;falls++)
+{
+    for(int i=0;i<240;i++)
+    {
+        frame=Tick(1,attack:i%20==0);
+        if(Array.IndexOf((string[])frame.events,"fall")>=0) break;
+    }
+    Check(frame.p.x==120 && frame.assist==(falls==2?1:-1), $"Adaptive attempt {falls}");
+    if(falls==2)
+    {
+        Check(Tick(pause:true).assist==1,"Pause keeps support");
+        Tick(pause:true);
+    }
+}
+
+// A short landing at x=835 is outside the normal collision bound (845).
+run=new Run();
+for(int falls=0;falls<2;falls++)
+{
+    for(int i=0;i<240;i++)
+    {
+        frame=Tick(1,attack:i%20==0);
+        if(((string[])frame.events).Contains("fall")) break;
+    }
+}
+bool launched=false;
+for(int i=0;i<200;i++)
+{
+    bool jump=!launched && frame.p.x>=545;
+    launched|=jump;
+    frame=Tick(1,jump:jump,attack:i%20==0);
+    if(launched && frame.p.grounded) break;
+}
+Check(frame.p.grounded && frame.p.x>823 && frame.p.x<845 && frame.assist==1,"Catch a short jump");
+for(int i=0;i<6;i++) frame=Tick(1);
+Check(frame.assist==-1 && frame.p.grounded,"Retract only after a safe landing");
+Console.WriteLine("Adaptive landing and reset checks passed.");
