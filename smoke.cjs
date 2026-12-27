@@ -55,6 +55,23 @@ async function test(browser, {name, ...options}) {
     const box = await page.locator('main canvas').first().boundingBox();
     assert.ok(box && box.width > 0 && box.height > 0, 'Visible game canvas');
     if (options.hasTouch) {
+      // Keep Tusch hit boxes below the lowest roof, even when the picture is letterboxed.
+      for (const [width,height] of [[320,568],[390,844],[768,1024],[360,360],[480,300],[568,320],
+        [667,375],[960,540],[1024,600],[1280,800],[1366,768],[1600,900],[options.viewport.width,options.viewport.height]]) {
+        await page.setViewportSize({width,height});
+        const ok=await page.evaluate(()=>{
+          const screen=document.querySelector('main canvas').getBoundingClientRect();
+          const keys=Array.from(document.querySelectorAll('nav button'),k=>k.getBoundingClientRect());
+          return keys.length===5 && keys.every((k,i)=>{
+            const gap=i?k.left-keys[i-1].right:0;
+            return k.width>=44 && k.width===keys[0].width && k.height===k.width &&
+              k.left>=0 && k.right<=innerWidth && k.bottom<=innerHeight &&
+              k.top>screen.top+screen.height*430/540 &&
+              (!i || (i===2?gap>=19.95:Math.abs(gap-20)<.05));
+          });
+        });
+        assert.ok(ok,'Touch layout at '+width+'x'+height);
+      }
       // Verify that the hit areas are usable without horizontal or vertical scrolling.
       for (const action of ['left','right','jump','attack','dash','pause']) {
         const b = await control(action).boundingBox();

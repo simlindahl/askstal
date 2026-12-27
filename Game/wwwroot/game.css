@@ -46,12 +46,45 @@ svg{width:63%;stroke:currentColor;fill:none;stroke-width:3.5;stroke-linecap:roun
 #tools{display:flex;gap:1cqw;position:absolute;top:3%;right:2.5%}
 #tools button{width:clamp(31px,5cqw,65px)}
 [aria-pressed=true] .off,[aria-pressed=false] .on,main[data-mode=run] section,main[data-mode=loading] button,nav,main:not([data-mode=run]):not([data-mode=pause]) [data-action=pause]{display:none}
-nav{position:absolute;left:2%;right:2%;bottom:1.5%;gap:1.2cqw;align-items:flex-end;pointer-events:none}
-[data-action=dash]{margin-left:auto;color:var(--cyan);border-color:currentColor}
-[data-action=attack]{background:#cc084fec;border-color:#ff94be}
-#air{background:var(--gold);color:var(--ink);border-color:#fff7bb;width:9cqw}
+/* The deepest playable roof is at 430/540. Keep fingers below that line.
+   Spend up to 5% of the width on unused space beneath the picture. */
+nav{
+  --key:min(100px,calc(19cqw - 16px),calc(9cqw + var(--spare)));
+  position:absolute;inset:auto 2.5% calc(1.1cqw - var(--spare));
+  gap:20px;align-items:end;pointer-events:none;
+}
+nav button{
+  --paint:#fff7ff;
+  flex:none;width:var(--key);height:var(--key);position:relative;
+  border:none;border-radius:0;background:none;box-shadow:none;
+  transform:none;isolation:isolate;color:#11041f;
+}
+nav [data-action=dash]{margin-left:auto;--paint:#39fff0}
+nav [data-action=attack]{--paint:#ff245e;color:white}
+nav #air{--paint:#ffce24}
+nav button::before,nav button::after{
+  content:"";position:absolute;inset:1%;z-index:-1;
+  background:#080217;clip-path:polygon(8% 3%,100% 0,95% 85%,81% 99%,0 96%,2% 19%);
+  transform:rotate(var(--tilt,-3deg));pointer-events:none;
+}
+nav button:nth-child(even){--tilt:3deg}
+nav button::after{
+  inset:5% 5% 9%;
+  background:radial-gradient(#1800263d 16%,transparent 19%) 0 0/6% 6%,
+    linear-gradient(167deg,#fff9 0 9%,transparent 10% 70%,#1d042838 71%),var(--paint);
+  box-shadow:inset 0 calc(-.08 * var(--key)) #1100214a;
+}
+nav svg{width:63%;fill:currentColor;stroke:#fff9;stroke-width:1.6;paint-order:stroke;pointer-events:none}
+nav [data-action=attack] svg{stroke:var(--ink);stroke-width:4}
+nav button:active{transform:none;filter:brightness(1.24)}
+nav button:active::after,nav button:active svg{translate:0 4%}
+@media(any-pointer:coarse){
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  main{width:min(calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)),calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9))}
+  nav{--spare:clamp(0px,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2 - 28.125cqw),5cqw)}
+}
 aside{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:1.55cqw;font-weight:bold;background:#0b0726ec;padding:.55cqw 1.5cqw}
 [data-mode=run] aside{display:none}
 @media(any-pointer:coarse){[data-mode=run] nav{display:flex}aside{display:none}}
-@media(orientation:portrait){nav{top:105%;bottom:auto}nav button,#air{width:16cqw} [data-mode=title] #go{bottom:5%} [data-mode=title] p{bottom:26%;font-size:3cqw}#go{font-size:4cqw;padding:2cqw 6cqw}}
+@media(orientation:portrait){nav{top:105%;bottom:auto;--key:min(100px,calc(19cqw - 16px))} [data-mode=title] #go{bottom:5%} [data-mode=title] p{bottom:26%;font-size:3cqw}#go{font-size:4cqw;padding:2cqw 6cqw}}
 [data-mode=won] h1,[data-mode=lost] h1{font-size:8cqw}
