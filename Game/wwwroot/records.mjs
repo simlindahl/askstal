@@ -38,22 +38,42 @@ export function readProgress(){
   const previousLimit=source<4?4:stages.length;
   const saved=Number.isInteger(data?.unlocked)?Math.min(previousLimit,data.unlocked):1;
   const unlocked=Math.max(completed,saved,data?.chapterComplete===true?5:1);
-  const gears=best.map((t,i)=>t||i+1<unlocked?(data?.gears?.[i]&7):0);
+  const training=stages.map((_,i)=>time(data?.training?.[i]));
+  const points=key=>stages.map((_,i)=>Math.min(10000,time(data?.[key]?.[i])||0));
+  const gears=best.map((t,i)=>t||training[i]||i+1<unlocked?(data?.gears?.[i]&7):0);
   if(source<3)best.fill(null,source===2?1:0);
   const splits=best.map((t,i)=>t?checkpoints(data?.splits?.[i]):null);
-  return {best,gears,splits,unlocked};
+  return {best,gears,splits,unlocked,training,points:points("points"),practice:points("practice")};
 }
-export function finish(progress,level,cs,mask,split){
+export function medal(total){
+  return total>=9500?'Diamant':total>=8000?'Guld':total>=6000?'Silver':'Brons';
+}
+// Allow for acceleration, moving roofs and a longer final fight. A fast route
+// takes about 94% of uninterrupted running time (390 px/s at 80% simulation).
+export function scoreRun(level,cs,mask,vitality,exit){
+  const par=.94*(exit-120)/312+(level%4===0?5:0);
+  const speed=Math.max(0,Math.round(4000-20*Math.max(0,cs/100-par)));
+  const health=Math.round(3000*Math.max(0,Math.min(1,vitality)));
+  const gears=1000*((mask&1)+((mask>>1)&1)+((mask>>2)&1));
+  const total=speed+health+gears;
+  return {speed,health,gears,total,medal:medal(total)};
+}
+export function finish(progress,level,cs,mask,split,{assisted=false,vitality=1,exit=64000}={}){
   const i=level-1;
   if(!time(cs)||!Number.isInteger(level)||level<1||level>progress.unlocked)throw Error('Invalid finish');
-  const previous=progress.best[i], record=previous==null||cs<previous;
+  const times=assisted?progress.training:progress.best;
+  const scores=assisted?progress.practice:progress.points;
+  const score=scoreRun(level,cs,mask,vitality,exit);
+  const oldPoints=scores[i],pointRecord=score.total>oldPoints;
+  if(pointRecord)scores[i]=score.total;
+  const previous=times[i],record=previous==null||cs<previous;
   if(record){
-    progress.best[i]=cs;
-    progress.splits[i]=checkpoints(split);
+    times[i]=cs;
+    if(!assisted)progress.splits[i]=checkpoints(split);
   }
   progress.gears[i]|=mask&7;
   progress.unlocked=Math.min(stages.length,Math.max(progress.unlocked,level+1));
   let saved=true;
   try{localStorage.setItem(key,JSON.stringify(progress))}catch{saved=false}
-  return {previous,record,saved};
+  return {previous,record,saved,score,oldPoints,pointRecord,assisted,best:times[i]};
 }

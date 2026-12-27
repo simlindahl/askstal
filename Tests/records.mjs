@@ -84,3 +84,19 @@ try{
   if(original)Object.defineProperty(globalThis,'localStorage',original);
   else delete globalThis.localStorage;
 }
+
+import {scoreRun,medal} from '../Game/wwwroot/records.mjs';
+assert.deepEqual(scoreRun(1,18000,7,1,64000),{speed:4000,health:3000,gears:3000,total:10000,medal:'Diamant'});
+assert.deepEqual([5999,6000,8000,9500].map(medal),['Brons','Silver','Guld','Diamant']);
+{
+  const p=readProgress();
+  const fast=finish(p,1,20000,1,[5000,10000,15000],{vitality:.4});
+  const careful=finish(p,1,22000,7,[5100,10500,15500]);
+  assert.ok(careful.pointRecord && !careful.record && careful.score.total>fast.score.total);
+  finish(p,1,16000,7,[4000,8000,12000],{assisted:true});
+  assert.equal(p.best[0],20000);
+  assert.deepEqual(p.splits[0],[5000,10000,15000]);
+  assert.equal(p.points[0],careful.score.total);
+  assert.equal(p.training[0],16000);
+  assert.equal(p.practice[0],10000);
+}

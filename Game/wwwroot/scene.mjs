@@ -1,3 +1,4 @@
+import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
 // Nothing here advances the simulation. Even wind and rain stop when the player pauses.
@@ -1243,10 +1244,85 @@ function feedback(c,s,scene,slow){
     c.scale(1+d/260,1+d/260);c.translate(-480,-270);
   }
   return {mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,(p.landing||0)/.12*(scene.impactForce??1)),
-    victory:slow?1:Math.min(1,(s.celebration??1)/.55),scarf:scene.scarf,
+    victory:slow?1:Math.min(1,(s.celebration??1)/.85),scarf:scene.scarf,
     takeOff:slow?0:Math.max(0,1-(t-(scene.jumped??-1))/.09),
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};
 }
+function tactics(c,f){
+  const k=f.tactic;
+  if(!k || k==='drone'||k==='gunner')return;
+  c.save();c.translate(f.x,f.y);c.scale(f.face,1);
+  if(k==='bomb'){
+    if(f.fuse>=0){
+      const size=1-f.fuse/.9;
+      box(c,'#ff154a26',-111,-90,222,180);
+      line(c,red,2,-111,0,-111,90,111,90,111,0);
+      box(c,ink,-28,-42,56,9);box(c,gold,-26,-40,52*size,5);
+    }
+    dot(c,ink,0,0,20,2);dot(c,red,0,0,16);
+    line(c,white,4,-7,-7,7,7);line(c,white,4,-7,7,7,-7);
+  }else if(k==='reflector'){
+    for(const d of [-1,1])line(c,ice,4,d*10,-19,d*23,-4,d*13,14);
+    line(c,ice,3,7,-23,-7,-23,-3,-28);
+  }else{
+    if(k==='crab'){
+      for(const d of [-1,1]){
+        line(c,ink,9,d*10,8,d*27,18,d*32,34);
+        line(c,gold,4,d*10,8,d*27,18,d*32,34);
+      }
+      poly(c,gold,[19,3,26,-18,45,-23,34,-8,48,-3,31,9],3);
+    }
+    if(k==='charger'){
+      for(const x of [-36,-24])line(c,gold,4,x,-9,x+9,0,x,9);
+      if(f.state==='windup')line(c,gold,3,40,25,205,25,195,17);
+    }
+    if(f.shield){
+      const x=k==='boss'?68:34,y=k==='boss'?-55:0;
+      poly(c,'#44132dea',[x-9,y-27,x+9,y-20,x+13,y+11,x,y+27,x-10,y+13],3);
+      line(c,red,4,x-8,y-25,x+9,y-19,x+12,y+10,x,y+26);
+      line(c,white,3,x-5,y-7,x+6,y+6);line(c,white,3,x-5,y+6,x+6,y-7);
+    }else if(k==='guard'){
+      dot(c,'#42fbd8',0,0,11,2);dot(c,white,0,0,6);
+    }
+  }
+  c.restore();
+}
+
+function danger(c,z,t){
+  const {x,y,w,active,kind}=z;
+  if(kind==='wind'){
+    c.save();c.translate(x,y-156);c.scale(z.direction,1);
+    for(let i=0;i<6;i++){
+      const a=i*132-402+(active?mod(t*360,132):0);
+      line(c,active?ice:gold,3,a-42,0,a,0,a-10,-9);
+      line(c,active?ice:gold,3,a-10,9,a,0);
+    }
+    c.restore();return;
+  }
+  c.save();c.translate(x-w/2,y);
+  const tone=kind==='ice'?ice:kind==='lava'?'#ff8616':'#de50ff';
+  box(c,active?tone+'7a':'#ffb32d38',0,-72,w,72);
+  line(c,active?tone:gold,4,0,-30,0,-3,w,-3,w,-30);
+  if(!active){
+    for(let i=10;i<w-10;i+=22)line(c,gold,4,i,-8,i+10,-20);
+    poly(c,gold,[w/2,-68,w/2+17,-36,w/2-17,-36],2);
+    line(c,ink,4,w/2,-58,w/2,-48);dot(c,ink,w/2,-42,2);
+  }else{
+    for(let i=12;i<w;i+=25){
+      const h=51+16*sin(t*12+i);
+      if(kind==='tentacle'){
+        line(c,ink,16,i,-4,i-4,-28,i+4,-h);
+        line(c,tone,10,i,-4,i-4,-28,i+4,-h);
+        dot(c,white,i,-36,3);
+      }else{
+        poly(c,tone,[i-11,0,i-8,-h*.5,i+5,-h,i+10,-6],2);
+        line(c,white,2,i-4,-h*.45,i+4,-h+6);
+      }
+    }
+  }
+  c.restore();
+}
+
 export function draw(ctx,state){
   const c=ctx,s=state,t=s.time,p=s.p;
   let scene=scenes.get(c);
@@ -1260,9 +1336,23 @@ export function draw(ctx,state){
   const v=s.camera+(slow?0:t*weather[level].speed);
   c.save();
   c.lineJoin='round';c.lineCap='round';
+  if(s.mode==='won' && !slow){
+    const scale=1+.22*Math.min(1,s.celebration/.6);
+    const x=Math.min(900,p.x-s.camera),y=p.y-40;
+    c.translate(x*(1-scale),y*(1-scale));c.scale(scale,scale);
+  }
   const motion=feedback(c,s,scene,slow);
   const palette=chapter>1?landscape(c,slow?0:t,v,s.camera,level,s.sections,chapter):storm(c,slow?0:t,v,scene,s.camera,level,s.sections);
   c.translate(-s.camera,0);
+  if(s.mode==='won' && !slow && s.celebration<1){
+    const bolt=[p.x-76,-32,p.x-8,p.y*.4,p.x-46,p.y*.4-8,p.x,p.y-70];
+    c.save();
+    c.globalAlpha*=Math.sin(Math.PI*s.celebration);
+    line(c,'#a339ff88',18,...bolt);
+    line(c,'#98ffff',5,...bolt);
+    line(c,'#fff',2,...bolt);
+    c.restore();
+  }
   glow(c,p.x,p.y-40,147,'#06041bcc');
   s.platforms.forEach(([x,y,w],i)=>{
     if(s.assist===i){
@@ -1287,6 +1377,8 @@ export function draw(ctx,state){
     break;
   }
   markers(c,s,slow?0:t);
+  drawChallenges(c,s);
+  for(const z of s.zones??[])danger(c,z,slow?0:t);
   for(const g of s.gears??[]){
     if(!g.taken && g.x>=s.camera-35 && g.x<=s.camera+995)gear(c,g.x,g.y,slow?0:t);
   }
@@ -1295,6 +1387,7 @@ export function draw(ctx,state){
     if(f.x<s.camera+1140 && f.x>s.camera-180){
       const recoil=f.id===scene.hitId?Math.max(0,1-(t-scene.hitTime)/.15):0;
       enemy(c,f,t,recoil);
+      tactics(c,f);
       if(chapter>1 && f.kind==='boss')decorateBoss(c,f,slow?0:t,chapter);
     }
   }
@@ -1322,4 +1415,5 @@ export function draw(ctx,state){
     }
     c.strokeStyle='#bcdeff48';c.lineWidth=1;c.stroke();c.restore();
   }
+  drawChallengePrompt(c,s);
 }

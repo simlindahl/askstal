@@ -1,4 +1,4 @@
-import {chapters,stages,number,chapterIndex,clock} from './records.mjs';
+import {medal,chapters,stages,number,chapterIndex,clock} from './records.mjs';
 const stops=[{x:129,y:294},{x:357,y:201},{x:598,y:283},{x:828,y:173}];
 const colors=['#ff3eae','#33ffe3','#90eaff','#ff8135','#ffc3fe','#ff4064'];
 const landmarks=[
@@ -92,15 +92,17 @@ export function createMap(root,select,back){
     let total=0;
     buttons.forEach((button,i)=>{
       const j=page*4+i,cs=progress.best[j],mask=progress.gears[j];
+      const score=progress.points[j]||progress.practice[j];
+      const rank=score?medal(score):'';
       const count=[0,1,2].filter(bit=>mask&(1<<bit)).length;
       total+=count;
       button.dataset.level=j+1;
       button.disabled=j>=progress.unlocked;
       button.setAttribute('aria-label',stages[j]+', '+(button.disabled?'låst':(cs?'personbästa '+clock(cs):'inget rekord')+', '+count+' av 3 kugghjul'));
-      button.innerHTML=`<span class="stop-emblem">${button.disabled?lock:i+1}</span>
+      button.innerHTML=`${score?`<span class="rank" data-rank="${rank}" aria-hidden="true">${rank==='Diamant'?'◆':'★'}</span>`:''}<span class="stop-emblem">${button.disabled?lock:i+1}</span>
         <span class="stop-badge">
           <span class="stop-gears">${[0,1,2].map(n=>`<span class="${mask&(1<<n)?'found':''}">${gear}</span>`).join('')}</span>
-          <span class="stop-time">${cs?trophy+clock(cs):stages[j]}</span>
+          <span class="stop-time">${cs?trophy+clock(cs):progress.training[j]?'✚ '+clock(progress.training[j]):stages[j]}</span>
         </span>`;
     });
     map.querySelector('.route-total span').textContent=total+' / 12';
@@ -114,7 +116,9 @@ export function createMap(root,select,back){
     });
     map.querySelector('.route-detail b').textContent=number(level)+'   '+stages[level-1];
     const total=progress.gears.reduce((sum,m)=>sum+(m&1)+((m>>1)&1)+((m>>2)&1),0);
-    map.querySelector('.route-detail span').textContent=(progress.best[level-1]?'Slå ditt rekord!':'3–5 min')+'  ·  '+total+' / 72 kugghjul';
+    const points=progress.points[level-1],practice=progress.practice[level-1];
+    const records=[points && medal(points)+' ⚡ '+points,practice && '✚ '+clock(progress.training[level-1])+' ⚡ '+practice].filter(Boolean);
+    map.querySelector('.route-detail span').textContent=(records.join('  ·  ')||'3–5 min')+'  ·  '+total+' / 72 kugghjul';
     start.setAttribute('aria-label','Spela '+stages[level-1]);
   }
   return {

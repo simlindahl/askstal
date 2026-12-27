@@ -1,3 +1,4 @@
+import {createVictory} from './victory.mjs';
 import {clock,finish,readProgress,stages,chapters,chapterIndex,number} from './records.mjs';
 import {createMap} from './map.mjs';
 import {createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
@@ -8,6 +9,9 @@ import {createLoop} from './runtime/loop.mjs';
 import {createEffects} from './runtime/effects.mjs';
 
 const cues={
+  memory0:[['triangle',360,680,.16,.28]],memory1:[['square',620,300,.12,.1]],
+  memory2:[['sine',710,1300,.19,.28]],memoryWin:[['sine',510,1700,.45,.28]],
+  block:[['noise',4200,140,.18,.38],['triangle',330,76,.14,.2]],
   gear:[['sine',1150,2100,.11,.13]],
   record:[['triangle',540,1840,.39,.2]],
   land:[['noise',500,90,.085,.12]],
@@ -80,12 +84,13 @@ export async function start(sim) {
   }
   const go=root.querySelector('#go'), air=root.querySelector('#air');
   const step=(...args)=>sim.invokeMethod('Step',...args);
+  const awardText=(score,fraction)=>(score.total>=9500?'◆ ':'★ ')+score.medal.toUpperCase()+'  '+Math.round(score.total*fraction);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let feedback=createFeedback(reduced);
   let frame=step(0,0,false,false,false,false,false), flag=0, events=[], requestPause=false;
   const effects=createEffects(cues);
   const sound=root.querySelector('#sound');
-  const music=createScore();
+  const music=createScore(),victory=createVictory();
   let arena=false;
   function syncMusic(){
     music.sync(arena?'jarnjatten':'askjagaren',root.dataset.mode==='run' &&
@@ -93,14 +98,14 @@ export async function start(sim) {
   }
   function unlockAudio(){
     effects.unlock();
-    if(sound.getAttribute('aria-pressed')==='true')music.unlock();
+    if(sound.getAttribute('aria-pressed')==='true'){music.unlock();victory.unlock()}
     syncMusic();
   }
   function toggleSound(){
     const muted=sound.getAttribute('aria-pressed')==='true';
     sound.setAttribute('aria-pressed',String(!muted));
     effects.mute(muted);
-    if(!muted)effects.unlock();
+    if(!muted){effects.unlock();victory.unlock()}else victory.stop();
     syncMusic();
   }
   sound.onclick=toggleSound;
@@ -187,14 +192,15 @@ export async function start(sim) {
     const boss=inArena(frame) && frame.level>4 && frame.foes.find(f=>f.kind==='boss');
     el('boss-name').textContent=boss?stages[frame.level-1].toUpperCase()+'   /   FAS '+boss.phase:'';
     for(let i=0;i<3;i++)gears[i].classList.toggle('found',!!(frame.collected&(1<<i)));
+    track.classList.toggle('assisted',!!frame.assisted);
     if(frame.section>section){
       section=frame.section;
       const [name,hint]=segment(level,section);
       caption(section+' / 5   '+name.toUpperCase(),hint);
       captionUntil=ticks+simulationHz*1.65;
     }
-    el('intro').classList.toggle('active',ticks<captionUntil && (split==null || elapsed()-split>=165));
-    el('split').classList.toggle('active',split!=null && elapsed()-split<165 && el('split').textContent!=='');
+    el('intro').classList.toggle('active',!frame.challenges?.active && ticks<captionUntil && (split==null || elapsed()-split>=165));
+    el('split').classList.toggle('active',!frame.challenges?.active && split!=null && elapsed()-split<165 && el('split').textContent!=='');
   }
   function begin(n){
     if(n>progress.unlocked||n<1)return;
@@ -214,6 +220,7 @@ export async function start(sim) {
   function show(mode) {
     if(mode===root.dataset.mode)return;
     root.dataset.mode=mode;
+    if(mode!=='won')victory.stop();
     if(mode!=='map')map.hide();
     if(mode==='lost'||mode==='won')music.reset();
     syncMusic();
@@ -231,12 +238,15 @@ export async function start(sim) {
       mission=stageName()+(pb?'   ★ '+clock(pb):'');
     }else{
       chapter=stageName();
-      if(mode==='pause')mission='Y / V  Karta    ·    R  Från start    ·    A  Fortsätt';
+      if(mode==='pause')mission='Dubbelhoppa upp. Stanna vid hjärtat och härma knapparna.';
       if(mode==='lost' && frame.checkpoint)action='FORTSÄTT';
       if(mode==='won'){
         next.textContent=level===stages.length?'KARTA':level%4===0?'NYTT KAPITEL ▶':'NÄSTA ▶';
-        const {previous:old,record,saved}=verdict;
-        title=record?(old?'NYTT REKORD!':'FÖRSTA REKORDET!'):'BANAN KLAR!';
+        const {previous:old,record,saved,score,oldPoints,pointRecord,assisted,best}=verdict;
+        const improved=!!((old&&record)||(oldPoints&&pointRecord));
+        if(sound.getAttribute('aria-pressed')==='true'&&!document.hidden)
+          victory.play(level%4===0?2:improved?1:0);
+        title=improved?'NYTT REKORD!':'BANAN KLAR!';
         mission=old?(record?clock(old-elapsed())+' snabbare!':old===elapsed()?'Lika med rekordet!':clock(elapsed()-old)+' från rekordet'):'Din första tid på banan!';
         if(level%4===0)mission=['Tåget är räddat!','Fyren lyser!','Isen spricker!','Gruvan är fri!','Himlen är klar!','Alla sex kapitel klara!'][chapterIndex(level)]+'  '+mission;
         if(level===stages.length){
@@ -245,11 +255,17 @@ export async function start(sim) {
           chapter=allGears?'★   ALLA 72 KUGGHJUL   ★':'ÅSKSTÅL   ★   24 / 24';
           if(record)mission=(old?'Nytt rekord!  ':'')+mission;
         }
-        if(!saved)mission+='  Sparat bara här tills du stänger.';
+        if(pointRecord && oldPoints)mission='+'+(score.total-oldPoints)+' åskpoäng!  '+mission;
+        if(assisted)chapter='✚ MED HJÄLP  ·  '+chapter;
+        if(!saved)mission='Sparat tillfälligt under spelet.';
         const values=result.querySelectorAll('b');
         values[0].textContent=clock(elapsed());
-        values[1].textContent=clock(progress.best[level-1]);
+        values[1].textContent=clock(best);
         values[2].textContent=[1,2,4].map(bit=>frame.collected&bit?'✹':'○').join('');
+        values[3].textContent=Math.round(100*frame.vitality)+' %';
+        result.dataset.rank=score.medal;
+        el('award').textContent=awardText(score,1);
+        el('personal').textContent='BÄST '+Math.max(score.total,oldPoints);
         action='SLÅ REKORDET';
       }
     }
@@ -259,6 +275,7 @@ export async function start(sim) {
     go.querySelector('span').textContent=action;
   }
   function suspend(){
+    victory.stop();
     if(root.dataset.mode==='run')requestPause=true;
     syncMusic();
   }
@@ -313,7 +330,7 @@ export async function start(sim) {
         split=elapsed();
         const index=frame.checkpoint-1;
         splits[index]=split;
-        const target=progress.splits[level-1]?.[index];
+        const target=!frame.assisted&&progress.splits[level-1]?.[index];
         el('split').textContent=frame.checkpoint+' / '+frame.checkpoints.length+'   '+clock(split);
         el('split').style.background='';
         if(target){
@@ -324,8 +341,8 @@ export async function start(sim) {
       }
       if(frame.mode==='won'){
         wonAt=performance.now();
-        verdict=finish(progress,level,elapsed(),frame.collected,splits);
-        if(verdict.record)events.push('record');
+        verdict=finish(progress,level,elapsed(),frame.collected,splits,frame);
+        if(verdict.record||verdict.pointRecord)events.push('record');
       }
       paintTime();
       if(frame.events.includes('checkpoint'))flag=frame.time+1.4;
@@ -341,6 +358,11 @@ export async function start(sim) {
       if(title)return; // The full-bleed title illustration is a CSS layer.
       const view=current?interpolate(previous,current,alpha):frame;
       const state={...view,mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
+      if(state.mode==='won' && verdict){
+        const fraction=reduced.matches?1:Math.min(1,Math.max(0,state.celebration-2.25));
+        const label=awardText(verdict.score,fraction),award=el('award');
+        if(award.textContent!==label)award.textContent=label;
+      }
       if(stage)stage.paint(state,target=>hud(target,frame,flag));
       else{
         c.save();draw(c,state);c.restore();

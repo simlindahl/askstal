@@ -4,9 +4,169 @@ namespace Askstal;
 
 // Public snapshot coordinates are logical pixels, with y increasing downwards.
 // Only the motor uses height above the bottom edge.
-public sealed class Run
+public sealed partial class Run
 {
     const int Height = 540, MaxHp = 5, Extension = 22;
+    // Battery time is measured in active play seconds; PlayKit moves at 80% pace.
+    internal sealed class Battery(int profile)
+    {
+        readonly (double Delay,double Period) rate = profile switch
+        {
+            0 => (3,8), 1 => (4,12), 2 => (6,16),
+            _ => throw new ArgumentOutOfRangeException(nameof(profile))
+        };
+        double delay;
+        public double Charge { get; private set; } = MaxHp;
+        public int Points => (int)Math.Floor(Charge+1e-9);
+        public double InvulnerableFor { get; private set; }
+        public bool Recovering => delay<=0 && Points>0 && Charge<MaxHp;
+        public void Restore(double points)
+        {
+            if(Points>0) Charge=Math.Min(MaxHp,Charge+Math.Max(0,points));
+        }
+        public void Tick(double dt,bool moving,bool help=false)
+        {
+            InvulnerableFor=Math.Max(0,InvulnerableFor-dt*.8);
+            var active=Math.Max(0,dt-delay);
+            delay=Math.Max(0,delay-dt);
+            if(Recovering) Restore(active*(moving?1:.25)*(help?1.5:1)/rate.Period);
+        }
+        public bool Damage(bool fall=false)
+        {
+            if(Points==0 || (!fall && InvulnerableFor>0)) return false;
+            InvulnerableFor=1.65;
+            delay=rate.Delay;
+            Charge=Points==1?0:Charge-1;
+            return true;
+        }
+    }
+
+    // Keep visual tells and collision tests on the same timeline.
+    public readonly record struct Zone(double X,double Y,double W,bool Active,bool Warning,string Kind,int Direction);
+    readonly List<Zone> zones=[];
+    readonly Queue<double> injuries=[];
+    readonly double[] fuses;
+    readonly string[] tactics;
+    double arenaTime, iceTarget;
+    int iceCycle=-1,arenaPhase;
+    double wind;
+
+    string Tactic(int i)
+    {
+        if(IsBoss(i))return "boss";
+        if(enemies[i].Pattern.ShotSpeed>0)return !shortCourse && i%3==0?"reflector":"gunner";
+        if(shortCourse || (level==1 && i<5))return "drone";
+        return ((i+Chapter)%8) switch
+        {
+            1 or 5 => "guard",
+            2 when level>=2 => "charger",
+            4 when level>=3 => "bomb",
+            7 when level>=4 => "crab",
+            _ => "drone"
+        };
+    }
+
+    bool Shield(int i)
+    {
+        var e=enemies[i];
+        if(e.Blocks(body.X))return true;
+        if(shortCourse)return false;
+        return tactics[i] switch
+        {
+            "guard" => e.State is EnemyState.Patrol or EnemyState.Chase,
+            "crab" => (body.X-e.X)*e.Face>=0,
+            "bomb" or "reflector" => true,
+            "charger" => e.State is EnemyState.Windup or EnemyState.Attack,
+            "boss" => Chapter==1 && e.State is EnemyState.Patrol or EnemyState.Chase,
+            _ => false
+        };
+    }
+
+    double EnemyX(int i)
+    {
+        var e=enemies[i];
+        if(tactics[i]!="charger")return e.X;
+        // Accelerate into the lunge and retreat through the vulnerable cooldown.
+        var move=e.Pattern.Movement;
+        double reach=e.State switch
+        {
+            EnemyState.Attack => 1-e.Timer/move.Attack,
+            EnemyState.Defend => e.Timer/move.Defense,
+            _ => 0
+        };
+        return e.X+e.Face*118*reach;
+    }
+
+    void Arena(double dt)
+    {
+        zones.Clear();
+        wind=0;
+        if(shortCourse || !Finale || Chapter==1 || body.X<Exit-870 || enemies[^1].Hp==0)return;
+        int phase=enemies[^1].Phase;
+        // Stormkungen changes rules mid-fight. Always show the full tell for each new rule.
+        if(Chapter==6 && arenaPhase!=phase){arenaPhase=phase;arenaTime=0;}
+        arenaTime+=dt;
+        int chapter=Chapter==6?phase switch {1=>2,2=>4,_=>5}:Chapter;
+        int cycle=(int)(arenaTime/2.5);
+        double pulse=arenaTime%2.5;
+        int direction=cycle%2==0?1:-1;
+        double center=Exit-370;
+        void Mark(string kind,double x,double width,double delay,double duration,int dir=0)
+        {
+            bool active=pulse>=delay && pulse<delay+duration;
+            bool warning=pulse>=delay-.85 && pulse<delay;
+            if(active || warning) zones.Add(new(x,418,width,active,warning,kind,dir));
+        }
+        switch(chapter)
+        {
+            case 2:
+                // Tentacle order reverses on every cycle.
+                Mark("tentacle",center-direction*140,120,.90,.32);
+                Mark("tentacle",center+direction*140,120,1.56,.32);
+                break;
+            case 3:
+                // Freeze the predicted landing point at the start of the tell.
+                if(iceCycle!=cycle)
+                {
+                    iceCycle=cycle;
+                    iceTarget=Math.Clamp(body.X+body.Vx*.45,Exit-815,Exit+15);
+                }
+                Mark("ice",iceTarget,124,.85,.58);
+                break;
+            case 4:
+                Mark("lava",center+direction*95,216,.98,1.23);
+                break;
+            case 5:
+                Mark("wind",center,950,.9,1.1,direction);
+                if(pulse>=.9 && pulse<2) wind=.36*direction;
+                if(Chapter==6) Mark("ice",center-direction*140,152,1.25,.42);
+                break;
+        }
+    }
+
+    void CounterShot(Shot shot)
+    {
+        // A deflected bolt overloads the reflector it came from.
+        int target=-1;
+        double nearest=600;
+        for(int i=0;i<enemies.Length;i++)
+        {
+            var e=enemies[i];
+            if(tactics[i]!="reflector" || e.Hp==0 || (e.X-shot.X)*shot.Vx>0)continue;
+            double distance=Math.Abs(e.X-shot.X);
+            if(distance>=nearest || Math.Abs(Y(i)-shot.Y)>55)continue;
+            nearest=distance;target=i;
+        }
+        if(target>=0 && enemies[target].Strike(swingId))
+        {
+            impact=new(enemies[target].X,Y(target));
+            sounds.Add("kill");
+        }
+    }
+    readonly int recovery;
+    bool assisted;
+    double furthest=120, healthIntegral, helpTime;
+    void Restore(double points)=>health.Restore(points);
     const double CoyoteTime = .12;
     static readonly MeleeAttack Blade = new(112, 16, 54);
     static readonly EnemyBehavior Drone = new(110, 75, 185, 225, 75, 86, .50, .24, .38);
@@ -282,9 +442,11 @@ public sealed class Run
 
     // Compact deterministic fixture for the combat and movement regression suite.
     internal Run() : this(4,true) {}
-    public Run(int level) : this(level,false) {}
-    Run(int level, bool shortCourse)
+    public Run(int level, int recovery=1) : this(level,false,recovery) {}
+    Run(int level, bool shortCourse,int recovery=1)
     {
+        this.recovery=recovery;
+        health = new(recovery);
         this.level = level;
         this.shortCourse = shortCourse;
         Car[] cars = shortCourse
@@ -353,9 +515,11 @@ public sealed class Run
         var surfaces = roofs.Select(r => r with {Left=r.Left-10, Right=r.Right+10}).ToArray();
         supports = surfaces.Select(r => r with {Left=r.Left-Extension, Right=r.Right+Extension}).ToArray();
         body = new(new Motion(390, 3600, 4700, 1800, 710, CoyoteTime, .14, AirJumps: 1),
-            surfaces.Concat(supports).Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
+            surfaces.Concat(supports).Concat(RoutePlatforms()).Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
             120, roofs[0].Height, baseline:null);
         enemies = Spawn();
+        fuses=Enumerable.Repeat(-1d,enemies.Length).ToArray();
+        tactics=Enumerable.Range(0,enemies.Length).Select(Tactic).ToArray();
         // Respawn always recreates the same formation. Cache the car under each enemy.
         enemyRoofs = enemies.Select(e=>roofs.Single(r=>e.Home>=r.Left && e.Home<r.Right)).ToArray();
         ApplySupport();
@@ -403,7 +567,7 @@ public sealed class Run
         int target = lastRoof+1;
         if(target>=roofs.Length || body.X<roofs[lastRoof].Left) return;
         if(assist==target) assist=-1; // One assisted attempt per pair of misses.
-        else if(missed==target) assist=target;
+        else if(missed==target) { assist=target; assisted=true; }
         else { missed=target; return; }
         missed=-1;
     }
@@ -429,7 +593,7 @@ public sealed class Run
     readonly List<Shot> shots = [];
     readonly List<string> sounds = [];
     Fighter[] enemies;
-    Health health = new(MaxHp, 1.65);
+    Battery health;
     string mode = "run";
     int face = 1, checkpoint, swingId;
     double time, dash, cool, swing, comboWindow, attackBuffer, landing, hurt, lastGround;
@@ -449,9 +613,9 @@ public sealed class Run
             {
                 if (mode == "won") { checkpoint = 0; assist = missed = -1; }
                 // A checkpoint continuation is still part of the same timed run.
-                if (checkpoint == 0) { time = 0; collected = 0; }
+                if (checkpoint == 0) { time = 0; collected = 0; assisted=false; furthest=120; healthIntegral=helpTime=0; ResetChallenges(); }
                 enemies = Spawn();
-                health = new(MaxHp, 1.65);
+                health = new(recovery);
                 Respawn();
                 mode = "run";
             }
@@ -462,7 +626,7 @@ public sealed class Run
             if (mode == "run") Advance(Math.Min(.1,dt), Math.Sign(axis), jump, dash, attack, jumpHeld);
         }
 
-        var p = new {x=body.X, y=Height-body.Y, vx=body.Vx, vy=-body.Vy, face, hp=health.Points,
+        var p = new {x=body.X, y=Height-body.Y, vx=body.Vx, vy=-body.Vy, face, hp=health.Points,charge=health.Charge,recovering=health.Recovering,
             combo, braking, airJump, landing, hurt, maxHp=MaxHp, dash=this.dash, cool, swing, safe=health.InvulnerableFor, grounded=body.Grounded};
         int first=0, end=roofs.Length;
         if(!shortCourse)
@@ -475,17 +639,18 @@ public sealed class Run
             .Select(id => {
             var e = enemies[id];
             return new {
-            id, gunner=!IsBoss(id) && e.Pattern.ShotSpeed>0, kind=IsBoss(id) ? "boss" : "drone", x=e.X, y=Y(id), face=e.Face, hp=e.Hp, maxHp=e.MaxHp,
+            id,tactic=tactics[id],shield=Shield(id),fuse=fuses[id],gunner=!IsBoss(id) && e.Pattern.ShotSpeed>0, kind=IsBoss(id) ? "boss" : "drone", x=EnemyX(id), y=Y(id), face=e.Face, hp=e.Hp, maxHp=e.MaxHp,
             state=e.State.ToString().ToLowerInvariant(), timer=e.Timer, phase=e.Phase, reach=e.Pattern.Reach,
             windup=e.Pattern.Movement.Windup
         }; }).ToArray();
         return new {
-            level, mode, time, impact, camera=Math.Clamp(body.X-310,0,Exit-800), p, foes,
+            level, mode, time, impact, assisted, vitality=furthest<=120?1:healthIntegral/(furthest-120),
+            challenges=ChallengeFrame(), camera=Math.Clamp(body.X-310,0,Exit-800), p, foes,
             platforms=roofs.Skip(first).Take(end-first).Select(r=>new[]{r.Left, Height-r.HeightAt(body.Time), r.Right-r.Left}).ToArray(),
             checkpoints, sections, section=sections.Count(x=>body.X>=x),
             boosts=boosts.Where(b=>Math.Abs(b.X-body.X)<1250).ToArray(),
             collected, gears=gearSpots.Select((g,i)=>new{x=g.X,y=g.Y,taken=(collected & (1<<i))!=0}).ToArray(),
-            assist=assist>=first && assist<end ? assist-first : -1, extension=Extension, hazards=Traps(),
+            zones=zones.ToArray(),help=helpTime,assist=assist>=first && assist<end ? assist-first : -1, extension=Extension, hazards=Traps(),
             shots=shots.Select(s=>new{x=s.X,y=s.Y,vx=s.Vx,vy=s.Vy}).ToArray(),
             exit=Exit, checkpoint, checkpointX=checkpoints[Math.Min(checkpoint,checkpoints.Length-1)], events=sounds.ToArray()
         };
@@ -538,6 +703,8 @@ public sealed class Run
         lastRoof=safetyCar;
         ApplySupport();
         shots.Clear();
+        Array.Fill(fuses,-1d);
+        arenaTime=wind=0;iceCycle=-1;zones.Clear();injuries.Clear();
         face = 1;
         dash = cool = swing = comboWindow = attackBuffer = landing = hurt = 0;
         combo = 0;
@@ -547,8 +714,10 @@ public sealed class Run
 
     void Advance(double dt, int axis, bool jump, bool rush, bool attack, bool jumpHeld)
     {
+        if(ChallengeInput(dt,axis,jump,rush,attack))return;
         time += dt;
-        health.Advance(dt);
+        helpTime=Math.Max(0,helpTime-dt*1.25);
+        health.Tick(dt*1.25,body.X>=furthest-.01 && body.Vx>30,helpTime>0);
         dash = Math.Max(0,dash-dt);
         cool = Math.Max(0,cool-dt);
         swing = Math.Max(0,swing-dt);
@@ -581,6 +750,7 @@ public sealed class Run
             sounds.Add("slash");
         }
 
+        Arena(dt);
         Move(dt,axis,jump,jumpHeld);
         if(body.Grounded) TrackLanding();
         var y = Height-body.Y;
@@ -589,15 +759,19 @@ public sealed class Run
             Damage(fall:true);
             return;
         }
+        ChallengeTick(dt,jump,rush,attack);
         CollectGears(y);
         if (!shortCourse && body.Grounded && lastRoof%4==0 && body.X>=roofs[lastRoof].Left+90)
             safetyCar=Math.Max(safetyCar,lastRoof);
         if (checkpoint<checkpoints.Length && body.X>=checkpoints[checkpoint] && body.Grounded)
         {
             safetyCar=flagCars[checkpoint++];
-            if(!shortCourse) health=new(MaxHp,1.65);
             sounds.Add("checkpoint");
         }
+        foreach(var z in zones)
+            if(z.Active && z.Kind!="wind" && Math.Abs(body.X-z.X)<z.W*.5 && y>z.Y-72)
+                Damage(sourceX:z.X);
+
         foreach (var t in Traps())
             if (t.Active && Math.Abs(body.X-t.X)<t.W/2+12 && Math.Abs(y-27-t.Y)<t.H/2+24)
                 Damage(sourceX:t.X);
@@ -610,6 +784,11 @@ public sealed class Run
             {
                 shots.RemoveAt(i);
                 sounds.Add("parry");
+                if(!shortCourse)
+                {
+                    Restore(.25);
+                    CounterShot(s);
+                }
                 cool = 0;
             }
             else if (Math.Abs(s.X-body.X)<27 && Math.Abs(s.Y-y+27)<32)
@@ -626,21 +805,35 @@ public sealed class Run
             var before = e.State;
             int count = shots.Count;
             double offset = Y(i)-y + (IsBoss(i) ? 0 : 27);
-            e.Advance(dt,body.X,offset,Y(i),shots);
+            bool bomb=tactics[i]=="bomb";
+            if(bomb && fuses[i]<0 && Math.Abs(body.X-e.X)<176)fuses[i]=.90;
+            if(bomb && fuses[i]>=0)
+            {
+                fuses[i]-=dt;
+                if(fuses[i]<=0)
+                {
+                    e.Strike(int.MaxValue);
+                    impact=new(e.X,Y(i));
+                    sounds.Add("kill");
+                    if(Math.Abs(body.X-e.X)<111 && Math.Abs(offset)<90)Damage(sourceX:e.X);
+                }
+                continue;
+            }
+            e.Advance(helpTime>0 && before==EnemyState.Windup?dt*.68:dt,body.X,offset,Y(i),shots);
             if (before!=e.State && e.State==EnemyState.Windup) sounds.Add("warn");
             if (shots.Count>count) sounds.Add("shot");
-            var dx = e.X-body.X;
+            var dx = EnemyX(i)-body.X;
             if (swing>.06 && Blade.Hits(dx,offset,face))
             {
-                if (e.Blocks(body.X))
+                if (Shield(i))
                 {
                     swing = 0;
-                    sounds.Add("parry");
+                    sounds.Add(shortCourse?"parry":"block");
                 }
                 else if (e.Strike(swingId))
                 {
                     sounds.Add("hit");
-                    impact = new(e.X,Y(i)-(IsBoss(i) ? 55 : 0));
+                    impact = new(EnemyX(i),Y(i)-(IsBoss(i) ? 55 : 0));
                     if (e.Hp==0)
                     {
                         sounds.Add(IsBoss(i) ? "bossKill" : "kill");
@@ -649,8 +842,15 @@ public sealed class Run
                     continue;
                 }
             }
-            if (e.State==EnemyState.Attack && new MeleeAttack(e.Pattern.Reach,12,52).Hits(-dx,-offset,e.Face))
+            if (!bomb && e.State==EnemyState.Attack && new MeleeAttack(e.Pattern.Reach,12,52).Hits(-dx,-offset,e.Face))
                 Damage(sourceX:e.X);
+        }
+        // Integrate over newly conquered distance, never backtracking or idle time.
+        double reached=Math.Min(Exit, body.X);
+        if(reached>furthest)
+        {
+            healthIntegral+=(reached-furthest)*health.Charge/MaxHp;
+            furthest=reached;
         }
         if (body.X>=Exit && (!Finale || enemies[^1].Hp==0) && health.Points>0)
         {
@@ -672,7 +872,7 @@ public sealed class Run
             canCutJump = false;
         }
         double vy = body.Vy;
-        body.Advance(dt,axis,jump);
+        body.Advance(dt,Math.Clamp(axis+wind,-1,1),jump);
         if (body.Vy>0 && body.Vy>vy)
         {
             sounds.Add("jump");
@@ -696,8 +896,19 @@ public sealed class Run
 
     void Damage(bool fall=false, double sourceX=0)
     {
-        if ((!fall && dash>0) || !health.TryDamage(fall)) return;
+        if ((!fall && dash>0) || !health.Damage(fall)) return;
         if(fall) RecordFall();
+        else if(!shortCourse)
+        {
+            while(injuries.Count>0 && time-injuries.Peek()>12)injuries.Dequeue();
+            injuries.Enqueue(time);
+            if(injuries.Count>=3)
+            {
+                assisted=true;
+                helpTime=16;
+                injuries.Clear();
+            }
+        }
         sounds.Add(fall ? "fall" : "hurt");
         if (health.Points==0)
         {

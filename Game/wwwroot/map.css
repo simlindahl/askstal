@@ -78,3 +78,8 @@ main[data-mode=map] > :is(#panel,#tools,aside,nav){display:none}
 #route-map .chapter-tabs button[aria-pressed=true]{color:#15071d;background:var(--tone);box-shadow:0 0 1.4cqw var(--tone)}
 #route-map .route-lines{background:linear-gradient(transparent 8%,color-mix(in srgb,var(--tone) 25%,transparent) 70%,transparent)}
 #route-map .route-pulse{stroke:var(--tone)}
+[data-rank="Diamant"]{--metal:#72ffff}
+[data-rank="Guld"]{--metal:#ffdc41}
+[data-rank="Silver"]{--metal:#e4e6f4}
+[data-rank="Brons"]{--metal:#ff9965}
+.rank{position:absolute;right:2cqw;top:0;display:grid;place-items:center;background:var(--metal);color:#160638;border:.3cqw solid #17042c;border-radius:50%;width:3.7cqw;height:3.7cqw;z-index:2;box-shadow:0 0 1.25cqw var(--metal)}

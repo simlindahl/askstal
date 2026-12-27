@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="PlayKit.Core" Version="[1.0.0]" Condition="'$(UsePlayKitPackages)' == 'true'" />
     <ProjectReference Condition="'$(UsePlayKitPackages)' != 'true'" Include="../vendor/playkit/Core/PlayKit.Core.csproj" />
+    <Compile Include="../Game/Challenges.cs" Link="Challenges.cs" />
     <Compile Include="../Game/Run.cs" Link="Run.cs" />
   </ItemGroup>
 </Project>

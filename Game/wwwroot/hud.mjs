@@ -15,6 +15,18 @@ export const inArena=s=>s.level%4===0 && s.p.x>=s.exit-870 && s.foes.some(f=>f.k
 export function hud(c,s,flag) {
   c.save();
   meter(c,33,26,168,s.p.hp,s.p.maxHp,'#ffbf13');
+  const part=(s.p.charge??s.p.hp)-s.p.hp;
+  if(part>0){
+    c.fillStyle=s.p.recovering?'#5affee':'#669ab8';
+    c.fillRect(31+33.6*s.p.hp,26,30*part,14);
+  }
+  if(s.p.recovering || s.assisted){
+    c.fillStyle=s.help>0?'#abff72':'#60fff7';
+    c.fillRect(211,30,17,5);c.fillRect(217,24,5,17);
+    if(s.p.recovering){
+      for(let j=0;j<4;j++)c.fillRect(42+j*44,18-((s.time*12+j*4)%14),3,3);
+    }
+  }
   c.fillStyle='#0c031a'; c.fillRect(23,49,177,9);
   c.fillStyle='#53fff4'; c.fillRect(25,51,173*Math.max(0,1-s.p.cool/.8),5);
   const boss=s.foes.find(f=>f.kind==='boss');

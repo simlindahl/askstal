@@ -41,3 +41,5 @@ Game/Run.cs äger reglerna. Game/wwwroot/render.mjs ritar tåget, spelaren och f
 [PlayKit](https://github.com/simlindahl/playkit) är privat. För att bygga utan delade åtkomstnycklar innehåller vendor/playkit ett låst urval av källfiler från revisionen i playkit.lock. Både spelet och testerna refererar till PlayKit.Core som ett separat projekt. Webbdelen importeras genom PlayKit.Web.targets.
 
 Uppdatera från en lokal klon med `node sync-playkit.mjs ../playkit <commit-sha>`. Granska diffen och kör testerna. Lägg till nya beroendefiler i Git innan synkronisering. Gör ändringar i ramverket i dess eget repo.
+
+Se [spelplan och tester](PLAN.md) för återhämtning, åskpoäng, sidovägar och hjälp.

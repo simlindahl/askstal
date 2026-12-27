@@ -158,6 +158,7 @@ for(int falls=1;falls<=3;falls++)
     Check(frame.p.x==120 && frame.assist==(falls==2?1:-1), $"Adaptive attempt {falls}");
     if(falls==2)
     {
+        Check(frame.assisted,"Adaptive assistance flagged for the whole run");
         Check(Tick(pause:true).assist==1,"Pause keeps support");
         Tick(pause:true);
     }
@@ -186,18 +187,150 @@ for(int i=0;i<6;i++) frame=Tick(1);
 Check(frame.assist==-1 && frame.p.grounded,"Retract only after a safe landing");
 Console.WriteLine("Adaptive landing and reset checks passed.");
 
+// Fixed 210 s hit schedules isolate the recovery rule from route, assist and combat.
+// Eight trials per play style. On depletion the pilot resumes at full charge.
+// No parry bonus or checkpoint heals. The same schedule runs on every profile.
+static void CompareRecovery()
+{
+    const int hz=48;
+    const int duration=210*hz;
+    for(int model=0;model<3;model++)
+    {
+        int delay=new[]{3,4,6}[model], perPoint=new[]{8,12,16}[model];
+        var battery=new Run.Battery(model);
+        battery.Damage();
+        for(int i=0;i<delay*hz;i++) battery.Tick(1d/hz,true);
+        Check(Math.Abs(battery.Charge-4)<.003,"Recovery waits after a hit");
+        for(int i=0;i<perPoint*hz/2;i++) battery.Tick(1d/hz,true);
+        Check(Math.Abs(battery.Charge-4.5)<.003,"Continuous half-point recovery");
+        double partial=battery.Charge;
+        battery.Damage();
+        for(int i=0;i<delay*hz;i++) battery.Tick(1d/hz,true);
+        Check(Math.Abs(battery.Charge-(partial-1))<.003,"Re-hit resets the delay");
+        for(int i=0;i<perPoint*hz;i++) battery.Tick(1d/hz,false);
+        Check(Math.Abs(battery.Charge-3.75)<.003,"Idle recovery at quarter rate");
+        battery.Restore(.25);
+        Check(Math.Abs(battery.Charge-4)<.003,"Parry bonus");
+        battery.Restore(2);
+        Check(battery.Charge==5,"Recovery caps at five");
+        for(int style=0;style<3;style++)
+        {
+            int lost=0, critical=0, hits=0;
+            double healthTotal=0;
+            for(int trial=0;trial<8;trial++)
+            {
+                battery=new Run.Battery(model);
+                int nextHit=(4+trial)*hz, nth=0;
+                for(int tick=0;tick<duration;tick++)
+                {
+                    battery.Tick(1d/hz,true);
+                    if(tick==nextHit)
+                    {
+                        battery.Damage();
+                        hits++;
+                        if(battery.Charge<=0)
+                        {
+                            lost++;
+                            battery=new Run.Battery(model);
+                        }
+                        int jitter=(trial*7+nth*3)%5-2;
+                        int gap=style switch {
+                            0=>22+jitter,
+                            1=>nth%3==2 ? 42+jitter : 3,
+                            _=>12+jitter
+                        };
+                        nextHit+=gap*hz;
+                        nth++;
+                    }
+                    healthTotal+=battery.Charge;
+                    if(battery.Charge<2) critical++;
+                }
+            }
+            Console.WriteLine($"Recovery {"ABC"[model]} style={style} hits={hits} losses={lost} criticalSecPerRun={critical/(8d*hz):F2} avgHealth={healthTotal/(8*duration):F2}");
+        }
+    }
+}
+
+CompareRecovery();
+
+void MemoryTrial()
+{
+    run=new Run(1);
+    frame=Tick();
+    var memoryFrames=new List<object>();
+    int second=-1;
+    double target=double.PositiveInfinity;
+    for(int i=0;i<2000 && !frame.challenges.active;i++)
+    {
+        double x=frame.p.x;
+        if(frame.challenges.rails.Length>0) target=frame.challenges.rails[0].x;
+        bool jump=false;
+        if(second<0 && frame.p.grounded)
+        {
+            if(x>=target-230)
+            {
+                second=i+16;
+                jump=true;
+            }
+            else foreach(double[] roof in frame.platforms)
+                if(roof[0]<=x && x<=roof[0]+roof[2] && roof[0]+roof[2]-x<=110) jump=true;
+        }
+        bool stopping=x>=target+70;
+        frame=Tick(stopping?0:1,jump || i==second,attack:!stopping && i%20==0);
+        if(second>0 && i%10==0)memoryFrames.Add(frame);
+    }
+    Check(frame.challenges.active,$"Reach upper memory rail at {target}, x={frame.p.x}, y={frame.p.y}");
+    int[] code=frame.challenges.code;
+    int Playback()
+    {
+        int length=0;
+        var seen=new List<int>();
+        while(!frame.challenges.ready && length<400)
+        {
+            frame=Tick();
+            int prompt=frame.challenges.prompt;
+            if(prompt>=0 && !seen.Contains(prompt))
+            {
+                seen.Add(prompt);
+                memoryFrames.Add(frame);
+            }
+            length++;
+        }
+        Check(frame.challenges.ready && seen.SequenceEqual(Enumerable.Range(0,code.Length)),"Replay symbols in order");
+        memoryFrames.Add(frame);
+        return length;
+    }
+    void Key(int key)
+    {
+        frame=Tick(0,key==2,key==0,key==1);
+        memoryFrames.Add(frame);
+    }
+    int normal=Playback();
+    Key((code[0]+1)%3);
+    Check(Playback()>normal,"Slower cue sequence after mistake");
+    foreach(int key in code) Key(key);
+    Check(!frame.challenges.active && frame.challenges.solved==1 && frame.assisted,"Assisted memory success");
+    Check(!((string[])frame.events).Contains("checkpoint") && frame.checkpoint==0,"Memory win keeps splits intact");
+    if(args.Length>25)File.WriteAllText(args[25],System.Text.Json.JsonSerializer.Serialize(memoryFrames,new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+    Console.WriteLine("Upper route, memory and assisted replay verified.");
+}
+MemoryTrial();
+
 // Play all chapter stages at the client's 48 updates per second. A held full jump near
 // each approaching edge should clear the ordinary route without dash or air jump.
 const int updatesPerSecond=48;
+var tactics=new HashSet<string>();
 for(int level=1;level<=24;level++)
 {
     int stage=(level-1)%4+1;
     string code=$"{(level-1)/4+1}-{stage}";
     var samples=new List<object>();
+    var pictured=new HashSet<string>();
     int normalTicks=0;
     foreach(string route in new[]{ "main", "retry", "rings" })
     {
         run=new Run(level);
+        var zonesSeen=new HashSet<string>();
         phases.Clear();
         events.Clear();
         var initialHeights=new Dictionary<double,double>();
@@ -225,6 +358,7 @@ for(int level=1;level<=24;level++)
             bool newPhase=false;
             foreach(dynamic foe in frame.foes)
             {
+                if(route=="main" && level<=4)tactics.Add((string)foe.tactic);
                 if(foe.kind!="boss") continue;
                 Check(stage==4,"Only the finale has a boss");
                 if(!arena) continue;
@@ -245,23 +379,39 @@ for(int level=1;level<=24;level++)
             // Match the short slow-motion effect after a successful attack.
             double step=slow>0 ? .55*dt : dt;
             if(slow>0) slow--;
+            double charge=frame.p.charge;
+            double priorVitality=frame.vitality;
             frame=run.Step(step,axis,jump,false,ticks%20==0,false);
             ticks++;
             string[] cues=frame.events;
             events.UnionWith(cues);
+            double healthNow=frame.p.charge;
+            double vitality=frame.vitality;
+            if(healthNow is <=0 or >5 || !(vitality>=0 && vitality<=1))
+                throw new Exception($"Invalid health on {code} at x={x}, charge={healthNow}, vitality={vitality}");
+            if(axis==0 && frame.p.x==x && priorVitality!=vitality)
+                throw new Exception("Idling must not improve the health score");
             if(cues.Contains("bossKill")) slow=18;
             else if(cues.Contains("kill") || cues.Contains("parry")) slow=2;
             if(cues.Contains("fall")) throw new Exception($"Unexpected fall in {level} {route} after x={x:F0}, section {section}");
             if(cues.Contains("gear")) pickups++;
             bool flag=cues.Contains("checkpoint");
             if(cues.Contains("dash")) boosts++;
-            if(route=="main" && args.Length>level && (ticks%100==1 || flag || newPhase ||
+            bool newZone=false;
+            if(arena)
+            {
+                foreach(var zone in (Run.Zone[])frame.zones)
+                    if(zone.Active)newZone |= zonesSeen.Add(zone.Kind);
+            }
+            if(route=="main" && args.Length>level && (ticks%100==1 || flag || newPhase || newZone ||
+                cues.Any(pictured.Add) ||
                 frame.mode=="won" || frame.section!=section || cues.Contains("gear") || cues.Contains("bossKill")))
                 samples.Add(frame);
             if(frame.section!=section) Check(frame.section==++section,"Visit sections in sequence");
             if(!flag) continue;
             flags++;
-            Check(frame.checkpoint==flags && frame.p.hp==frame.p.maxHp,$"Checkpoint {flags} on {code} restores health and triggers once");
+            Check(frame.checkpoint==flags,$"Checkpoint {flags} on {code} triggers once");
+            Check(healthNow<=charge+(cues.Contains("parry")?.26:.01),$"Checkpoint {flags} on {code} cannot refill health");
             if(route=="retry")
             {
                 // Deliberately run off the next roof after each flag, then resume.
@@ -291,6 +441,12 @@ for(int level=1;level<=24;level++)
             if(stage==2) Check(moving,$"Moving platform on {code}");
             if(stage==3) Check(events.Contains("shot") && events.Contains("parry"),"Deflect gunner shots");
             if(stage==4) Check(events.Contains("bossKill") && phases.SetEquals([1,2,3]),$"Beat all boss phases on {code}");
+            string[] expectedZones=level switch
+            {
+                8=>["tentacle"], 12=>["ice"], 16=>["lava"], 20=>["wind"],
+                24=>["tentacle","ice","lava","wind"], _=>[]
+            };
+            Check(zonesSeen.SetEquals(expectedZones),$"Active hazards on {code}: {string.Join(",",zonesSeen)}");
             Check(ticks>=180*updatesPerSecond && ticks<=300*updatesPerSecond,$"Stage {code} lasts 3–5 minutes");
             Console.WriteLine($"Stage {code} completed in {ticks} steps ({ticks/(double)updatesPerSecond:F2} s), no retries.");
             if(args.Length>level) File.WriteAllText(args[level],System.Text.Json.JsonSerializer.Serialize(samples,
@@ -298,4 +454,5 @@ for(int level=1;level<=24;level++)
         }
     }
 }
+Check(tactics.SetEquals(["drone","gunner","bomb","reflector","crab","guard","charger","boss"]),"Each enemy tactic appears");
 Console.WriteLine("All 24 routes cleared with 72 gears and six three-phase bosses.");
