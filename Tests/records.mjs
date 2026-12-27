@@ -25,3 +25,24 @@ try{
   if(original)Object.defineProperty(globalThis,'localStorage',original);
   else delete globalThis.localStorage;
 }
+
+const archive=JSON.stringify({best:[1244,1567,null,null],splits:[502,650,null,null],gears:[7,3,0,0],unlocked:3});
+const store=new Map([['askstal.stormexpressen.v1',archive]]);
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)
+}});
+try{
+  const p=readProgress();
+  assert.deepEqual(p,{best:[null,1567,null,null],splits:[null,650,null,null],gears:[7,3,0,0],unlocked:3});
+  finish(p,3,1400,4,700);
+  assert.equal(readProgress().unlocked,4);
+  assert.equal(readProgress().gears[0],7);
+  const marks=[5400,10800,16200];
+  assert.ok(finish(p,1,21000,3,marks).record);
+  assert.ok(!finish(p,1,21200,4,[5500,10700,16000]).record);
+  assert.deepEqual(readProgress().splits[0],marks);
+  assert.equal(store.get('askstal.stormexpressen.v1'),archive);
+}finally{
+  if(original)Object.defineProperty(globalThis,'localStorage',original);
+  else delete globalThis.localStorage;
+}

@@ -26,7 +26,12 @@ export function hud(c,s,flag) {
   }else{
     c.fillStyle='#0c031a';c.fillRect(312,27,336,12);
     c.fillStyle='#56fff2';c.fillRect(315,30,330*Math.min(1,s.p.x/s.exit),6);
-    c.fillStyle='#ffcb33';c.fillRect(315+330*s.checkpointX/s.exit,23,5,20);
+    const marks=s.checkpoints?.length?s.checkpoints:[s.checkpointX];
+    marks.forEach((x,i)=>{
+      c.fillStyle=i<s.checkpoint?'#56fff2':'#ffcb33';
+      c.fillRect(315+330*x/s.exit,23,5,20);
+    });
+    c.fillStyle='#ffcb33';
     c.fillRect(643,23,5,20);
     if(flag>s.time || (!boss && s.level===4)){
       c.textAlign='center';c.font='900 18px Arial';

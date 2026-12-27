@@ -46,7 +46,7 @@ function skyline(c,t,v,sweep,level){
   if(level===1){
     const x=645-sweep*.035;
     glow(c,x,143,170,'#ff8159ab');
-    c.save();c.globalAlpha=.52;
+    c.save();c.globalAlpha*=.52;
     dot(c,'#ffae54',x,143,54);
     for(let i=0;i<5;i++){
       const r=53-i*6;
@@ -91,11 +91,107 @@ function skyline(c,t,v,sweep,level){
     }
   }
 }
-function storm(c,t,v,scene,sweep,level){
+// Fixed world coordinates keep the scenery stable when the simulation streams
+// neighbouring wagons in or out. Crossfade at boundaries, even in reverse.
+const districts=[
+  {rim:'#ffbb60',wash:'#ff57501c',rain:24},
+  {rim:'#67f4ff',wash:'#1161a544',rain:40},
+  {rim:'#ffa2ed',wash:'#6c125448',rain:60},
+  {rim:'#ff5757',wash:'#130523ad',rain:0},
+  {rim:'#bc92ff',wash:'#18257278',rain:46}
+];
+function district(c,n,t,v,x){
+  box(c,districts[n].wash,0,0,960,540);
+  if(n===0){
+    skyline(c,t,v,3100*sin(x/3100),1);
+  }else if(n===1){
+    // Roof-mounted aerials and wind turbines.
+    for(let a=175-mod(v*.22,525);a<1060;a+=525){
+      poly(c,'#100935c9',[a-86,410,a-75,280,a+74,280,a+89,410]);
+      line(c,'#4996d9',3,a-74,281,a+73,281);
+      line(c,'#190e3f',7,a,279,a,185);
+      line(c,'#6cc7f0',2,a+3,271,a+3,186);
+      c.save();c.translate(a,185);c.rotate(t*1.35);
+      for(let j=0;j<3;j++){
+        poly(c,'#312456',[0,0,-12,-29,-3,-77,4,-33],2);
+        line(c,'#9bcaef',2,-12,-29,-3,-76);
+        c.rotate(tau/3);
+      }
+      dot(c,'#78fcff',0,0,6,3);c.restore();
+      glow(c,a,185,51,'#48dcff80');
+    }
+  }else if(n===2){
+    // The suspension bridge cables sag towards the middle of each span.
+    for(let a=-mod(v*.3,640);a<1020;a+=640){
+      const cable=[a,100];
+      for(let j=1;j<=8;j++){
+        const y=100+8*j*(8-j);
+        cable.push(a+j*80,y);
+        if(j<8)line(c,'#321034bc',3,a+j*80,y,a+j*80,355);
+      }
+      line(c,'#140523',8,...cable);
+      line(c,'#ff73b7',2,...cable);
+      poly(c,'#280f3c',[a-26,430,a-8,90,a+8,90,a+26,430],4);
+      line(c,'#cb3c9c',3,a+7,113,a+19,360);
+      dot(c,'#ff9585',a,90,5);glow(c,a,90,39,'#ff2a6ccc');
+    }
+  }else if(n===3){
+    // Recessed maintenance lights frame the tunnel's viewing bays.
+    box(c,'#0e061e',0,0,960,112);
+    box(c,'#100626',0,327,960,155);
+    for(let a=-mod(v*.45,400);a<1020;a+=400){
+      poly(c,'#120820',[a-78,111,a+78,111,a+26,167,a+26,295,a+64,329,a-64,329,a-26,295,a-26,167]);
+      line(c,'#563254',6,a-59,112,a-14,168,a-14,293,a-50,328);
+      line(c,'#662337',12,a+86,110,a+315,110);
+      line(c,'#ff814d',4,a+96,110,a+305,110);
+      glow(c,a+200,107,137,'#fe503743');
+      for(let j=0;j<3;j++)line(c,'#dc4357',5,a-11,183+j*20,a+11,173+j*20);
+    }
+    line(c,'#e34950',3,0,331,960,331);
+  }else{
+    // Alternators frame the arcing cables above the plant.
+    for(let a=360-mod(v*.29,690);a<1150;a+=690){
+      glow(c,a,154,179,'#528affb0');
+      dot(c,'#22215cec',a,158,63,5);
+      dot(c,'#575acf',a,158,51,3);
+      dot(c,'#191445',a,158,44);
+      c.save();c.translate(a,158);c.rotate(-t*.45);
+      for(let j=0;j<10;j++){
+        line(c,'#71d9ff',5,0,-55,0,-68);
+        c.rotate(tau/10);
+      }
+      c.restore();
+      poly(c,'#b6f2ff',[a+11,131,a-21,163,a-3,163,a-10,187,a+22,154,a+4,154],2);
+    }
+    skyline(c,t,v,x,3);
+  }
+}
+function districtBlend(c,t,v,x,starts){
+  let n=0;
+  while(n+1<starts.length && x>=starts[n+1])n++;
+  const edge=n+1<starts.length && starts[n+1]-x<700?n+1:n;
+  if(!edge || x-starts[edge]>=700){
+    district(c,n,t,v,x);
+    return districts[n];
+  }
+  const u=(x-starts[edge]+700)/1400;
+  c.save();
+  c.globalAlpha=1-u;district(c,edge-1,t,v,x);
+  c.globalAlpha=u;district(c,edge,t,v,x);
+  c.restore();
+  return districts[n];
+}
+function storm(c,t,v,scene,sweep,level,starts){
+  const long=level===1 && starts?.length===5;
   // The skyline pans with the player. The viaduct pillars pass at train speed.
-  c.tile('sky',-Math.min(sweep*.08,259),-89,1220,686);
-  box(c,weather[level].wash,0,0,960,540);
-  skyline(c,t,v,sweep,level);
+  const pan=long?129*(1-cos(sweep/3800)):Math.min(sweep*.08,259);
+  c.tile('sky',-pan,-89,1220,686);
+  let palette=weather[level];
+  if(long)palette=districtBlend(c,t,v,sweep+310,starts);
+  else{
+    box(c,palette.wash,0,0,960,540);
+    skyline(c,t,v,sweep,level);
+  }
   const a=mod(t,5.4),seed=Math.floor(t/5.4);
   if(level!==1 && a<2.1){
     const x=365+noise(seed)*450;
@@ -137,12 +233,13 @@ function storm(c,t,v,scene,sweep,level){
     }
     line(c,ink,4,x-26,206,x+28,206);
     line(c,ink,2,x-760,206,x-380,257,x,206);
-    glow(c,x,187,17,weather[level].rim+'a0');dot(c,weather[level].rim,x,187,3);
+    glow(c,x,187,17,palette.rim+'a0');dot(c,palette.rim,x,187,3);
   }
   box(c,ink,0,486,960,54);
   for(let i=-mod(v*1.1,216);i<960;i+=216)c.tile('rail',i,496,217,44,'#c598ca');
   line(c,'#c983ff',2,0,511,960,511);
   line(c,ink,4,0,525,960,525);
+  return palette;
 }
 function hazardStripe(c,x,y,w,h){
   box(c,gold,x,y,w,h);
@@ -161,6 +258,7 @@ function support(c,x,y,side,width,t){
   line(c,ice,3,5,-12+a,width/2,-6+a,width-5,-12+a);
   c.restore();
 }
+const carTextures={760:0,645:1,750:2,540:3,1030:4};
 function car(c,x,y,w,t,i,camera,gap,rim){
   const left=camera-x-16, right=camera-x+960+16;
   c.save();c.translate(x,y);
@@ -592,11 +690,41 @@ function trap(c,h,t){
   }
 }
 
+function boost(c,x,y,t){
+  // Sparse ascent trail links the aerial shortcut to its take-off point.
+  for(let j=0;j<4;j++){
+    const dx=x-72-j*42, dy=y+24+j*j*10;
+    line(c,ink,7,dx-6,dy+5,dx,dy-3,dx+6,dy+3);
+    line(c,ice,3,dx-6,dy+5,dx,dy-3,dx+6,dy+3);
+  }
+  glow(c,x,y,66,'#00fff399');
+  poly(c,'#041332',[x-34,y-23,x+22,y-23,x+40,y,x+22,y+23,x-34,y+23,x-23,y],3);
+  for(const d of [-1,1]){
+    line(c,ice,2,x-34,y+d*23,x+22,y+d*23,x+40,y);
+    const a=x-7+d*10;
+    line(c,d<0?ice:white,7,a,y-12,a+12,y,a,y+12);
+  }
+  const pulse=mod(t*1.6,1);
+  c.save();c.globalAlpha=1-pulse;
+  line(c,ice,4,x+36+pulse*24,y-12,x+46+pulse*24,y,x+36+pulse*24,y+12);
+  c.restore();
+}
 function markers(c,s,t){
-  const x=s.checkpointX,color=s.checkpoint?ice:gold;
-  line(c,ink,7,x,420,x,310);
-  poly(c,color,[x,310,x-71,315+5*sin(t*9),x-52,331,x-76,349,x,341],3);
-  line(c,ink,4,x-38,326,x-31,332,x-18,319);
+  for(const b of s.boosts??[]){
+    if(b.x>s.camera-100 && b.x<s.camera+1180)boost(c,b.x,b.y,t);
+  }
+  const flags=s.checkpoints?.length?s.checkpoints:[s.checkpointX];
+  for(let i=0;i<flags.length;i++){
+    const x=flags[i];
+    if(x<s.camera-20 || x>s.camera+1050)continue;
+    const color=s.checkpoint>i?ice:gold;
+    const roof=s.platforms.find(([l,,w])=>x>=l && x<=l+w);
+    const y=roof?roof[1]:420;
+    line(c,ink,7,x,y,x,y-110);
+    poly(c,color,[x,y-110,x-71,y-105+5*sin(t*9),x-52,y-89,x-76,y-71,x,y-79],3);
+    line(c,ink,4,x-38,y-94,x-31,y-88,x-18,y-101);
+  }
+  if(s.exit<s.camera-75 || s.exit>s.camera+1035)return;
   const a=s.exit,signal=s.foes.some(f=>f.kind==='boss')?red:ice;
   const locked=signal===red;
   box(c,ink,a-48,252,95,166);box(c,steel,a-39,263,78,155);
@@ -776,7 +904,7 @@ export function draw(ctx,state){
   c.save();
   c.lineJoin='round';c.lineCap='round';
   const motion=feedback(c,s,scene,slow);
-  storm(c,slow?0:t,v,scene,s.camera,level);
+  const palette=storm(c,slow?0:t,v,scene,s.camera,level,s.sections);
   c.translate(-s.camera,0);
   s.platforms.forEach(([x,y,w],i)=>{
     if(s.assist===i){
@@ -784,9 +912,9 @@ export function draw(ctx,state){
       support(c,x+w,y,1,s.extension,t);
     }
     const gap=s.platforms[i+1]?s.platforms[i+1][0]-x-w:0;
-    if(x<s.camera+1100 && x+w+gap>s.camera-100)car(c,x,y,w,t,i,s.camera,gap,weather[level].rim);
+    if(x<s.camera+1100 && x+w+gap>s.camera-100)car(c,x,y,w,t,level===1?(carTextures[w]??0):i,s.camera,gap,palette.rim);
   });
-  markers(c,s,t);
+  markers(c,s,slow?0:t);
   for(const g of s.gears??[]){
     if(!g.taken && g.x>=s.camera-35 && g.x<=s.camera+995)gear(c,g.x,g.y,slow?0:t);
   }
@@ -814,7 +942,7 @@ export function draw(ctx,state){
   if(!slow){
     c.save();
     c.beginPath();
-    for(let i=0;i<weather[level].rain;i++){
+    for(let i=0;i<palette.rain;i++){
       const drop=rain[i];
       const x=mod(drop.x-t*565,1030)-52, y=mod(drop.y+t*435,565)-18;
       c.moveTo(x,y);c.lineTo(x+drop.length,y-10);

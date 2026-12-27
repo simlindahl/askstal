@@ -103,7 +103,16 @@ export async function start(sim) {
   const el=id=>root.querySelector('#'+id);
   const routes=el('routes'),again=el('again'),next=el('next'),result=el('result');
   const track=el('track'),timer=track.querySelector('b'),gears=track.querySelectorAll('em');
-  let level=progress.unlocked,ticks=0,split=null,verdict,wonAt=0,previous,current;
+  let level=progress.unlocked,ticks=0,split=null,splits=[],verdict,wonAt=0,previous,current;
+  const sections=['Stationen','Över taken','Stormbron','Tunneln','Kraftverket'];
+  const tips=['Strömmen är borta! Rädda tåget.','Dubbelhoppa genom fartportarna!','Se upp för rörliga tak!','Hoppa över elen!','Sista spurten!'];
+  function caption(title,hint){
+    const intro=el('intro'),tip=document.createElement('span');
+    intro.textContent=title;
+    tip.textContent=hint;
+    intro.append(tip);
+  }
+  let section=1,captionUntil=0;
   const elapsed=()=>Math.round(ticks*100/simulationHz);
   const stageName=()=> '1–'+level+'  /  '+stages[level-1].toUpperCase();
   const map=createMap(root,begin,()=>show('title'));
@@ -117,12 +126,18 @@ export async function start(sim) {
   function paintTime(){
     timer.textContent=clock(elapsed());
     for(let i=0;i<3;i++)gears[i].classList.toggle('found',!!(frame.collected&(1<<i)));
-    el('intro').classList.toggle('active',ticks<simulationHz*2.15);
+    if(level===1 && frame.section>section){
+      section=frame.section;
+      caption(section+' / 5   '+sections[section-1].toUpperCase(),tips[section-1]);
+      captionUntil=ticks+simulationHz*1.65;
+    }
+    el('intro').classList.toggle('active',ticks<captionUntil && (split==null || elapsed()-split>=165));
     el('split').classList.toggle('active',split!=null && elapsed()-split<165 && el('split').textContent!=='');
   }
   function begin(n){
     if(n>progress.unlocked||n<1)return;
-    level=n;ticks=0;split=null;flag=0;requestPause=false;arena=false;
+    section=1;captionUntil=simulationHz*2.15;
+    level=n;ticks=0;split=null;splits=[];flag=0;requestPause=false;arena=false;
     frame=sim.invokeMethod('StartLevel',level);
     feedback=createFeedback(reduced);
     feedback.update(frame,0);
@@ -131,10 +146,7 @@ export async function start(sim) {
     const best=progress.best[level-1];
     track.querySelector('span').textContent=best?'★ '+clock(best):'1–'+level;
     el('split').textContent='';
-    el('intro').textContent=stageName();
-    const tip=document.createElement('span');
-    tip.textContent=['Strömmen är borta! Rädda tåget.','Rusa över taken!','Slå tillbaka skotten!','Stoppa Järnjätten!'][level-1];
-    el('intro').append(tip);
+    caption(stageName(),[tips[0],'Rusa över taken!','Slå tillbaka skotten!','Stoppa Järnjätten!'][level-1]);
     paintTime();show('run');
   }
   function show(mode) {
@@ -229,7 +241,11 @@ export async function start(sim) {
       if((mode==='run'||mode==='pause')&&frame.mode!=='pause')ticks++;
       if(frame.events.includes('checkpoint')){
         split=elapsed();
-        const target=progress.splits[level-1];
+        const index=frame.checkpoint-1;
+        splits[index]=split;
+        const bestSplits=progress.splits[level-1];
+        const target=Array.isArray(bestSplits)?bestSplits[index]:bestSplits;
+        el('split').textContent=level===1?frame.checkpoint+' / 3   '+clock(split):'';
         if(target){
           const delta=split-target;
           el('split').textContent=delta===0?'LIKA!':(delta<0?'FÖRE  −':'EFTER  +')+clock(Math.abs(delta));
@@ -238,7 +254,7 @@ export async function start(sim) {
       }
       if(frame.mode==='won'){
         wonAt=performance.now();
-        verdict=finish(progress,level,elapsed(),frame.collected,split);
+        verdict=finish(progress,level,elapsed(),frame.collected,level===1?splits:split);
         if(verdict.record)events.push('record');
       }
       paintTime();

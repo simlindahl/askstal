@@ -1,5 +1,5 @@
 const stops = [
-  {name:'Uppvaknandet', x:129, y:294, hint:'Hoppa upp på tåget!'},
+  {name:'Uppvaknandet', x:129, y:294, hint:'3–5 min  ·  Tre kontrollpunkter'},
   {name:'Full fart', x:357, y:201, hint:'Rusa förbi farorna!'},
   {name:'Kortslutning', x:598, y:283, hint:'Slå tillbaka skotten!'},
   {name:'Järnjätten', x:828, y:173, hint:'Besegra Järnjätten!'}

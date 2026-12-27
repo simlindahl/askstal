@@ -186,9 +186,84 @@ for(int i=0;i<6;i++) frame=Tick(1);
 Check(frame.assist==-1 && frame.p.grounded,"Retract only after a safe landing");
 Console.WriteLine("Adaptive landing and reset checks passed.");
 
-// Exercise three separate complete routes using only public commands, including the gunner lesson.
-// The fourth is the original boss route above.
-for(int level=1;level<=3;level++)
+// Play Uppvaknandet at the client's 48 updates per second. A held full jump near
+// each approaching edge should clear the ordinary route without dash or air jump.
+const int updatesPerSecond=48;
+var samples=new List<object>();
+int normalTicks=0;
+foreach(string route in new[]{ "main", "retry", "rings" })
+{
+    run=new Run(1);
+    frame=run.Step(0,0,false,false,false,false);
+    Check(frame.checkpoint==0 && frame.checkpoints.Length==3 && frame.collected==0,"Start Uppvaknandet");
+    int flags=0, pickups=0, ticks=0, section=1, slow=0, boosts=0, secondJump=-1;
+    while(ticks<300*updatesPerSecond && frame.mode=="run")
+    {
+        double x=frame.p.x;
+        bool jump=false;
+        if(frame.p.grounded)
+            foreach(double[] roof in frame.platforms)
+                if(roof[0]<=x && x<=roof[0]+roof[2] && roof[0]+roof[2]-x<=110) jump=true;
+        if(route=="rings")
+        {
+            foreach(var ring in (Run.Boost[])frame.boosts)
+                if(frame.p.grounded && x>=ring.X-190 && x<ring.X-180)
+                {
+                    jump=true;
+                    secondJump=ticks+16;
+                }
+            jump |= ticks==secondJump;
+        }
+        // Match the short slow-motion effect after a successful attack.
+        double step=slow>0 ? .55*dt : dt;
+        if(slow>0) slow--;
+        frame=run.Step(step,1,jump,false,ticks%20==0,false);
+        ticks++;
+        string[] cues=frame.events;
+        if(cues.Contains("kill") || cues.Contains("parry")) slow=2;
+        Check(!cues.Contains("fall"),$"Unexpected fall after x={x:F0}, section {section}");
+        if(cues.Contains("gear")) pickups++;
+        bool flag=cues.Contains("checkpoint");
+        if(cues.Contains("dash")) boosts++;
+        if(route=="main" && args.Length>1 && (ticks%100==1 || flag || frame.mode=="won" || frame.section!=section || cues.Contains("gear")))
+            samples.Add(frame);
+        if(frame.section!=section) Check(frame.section==++section,"Visit sections in sequence");
+        if(!flag) continue;
+        flags++;
+        Check(frame.checkpoint==flags,"Each checkpoint triggers once");
+        if(route=="retry")
+        {
+            // Deliberately run off the next roof after each flag, then resume.
+            int mask=frame.collected;
+            double checkpoint=frame.checkpoints[flags-1];
+            for(int i=0;i<400;i++)
+            {
+                frame=Tick(1,attack:i%20==0);
+                if(((string[])frame.events).Contains("fall")) break;
+            }
+            Check(((string[])frame.events).Contains("fall") && frame.p.x==checkpoint && frame.checkpoint==flags,
+                $"Recover at flag {flags}");
+            Check((frame.collected & mask)==mask,"A fall preserves gears");
+        }
+    }
+    Check(frame.mode=="won" && section==5 && flags==3,"Complete all sections of Uppvaknandet");
+    if(route=="rings")
+    {
+        Console.WriteLine($"Fast route {ticks} steps with {boosts} rings.");
+        Check(boosts==6 && ticks<normalTicks,"Six double-jump boosts shorten the route");
+    }
+    if(route=="main")
+    {
+        normalTicks=ticks;
+        Check(frame.collected==7 && pickups==3,"Collect all three gears in Uppvaknandet");
+        Check(ticks>=180*updatesPerSecond && ticks<=300*updatesPerSecond,"Opening stage lasts 3–5 minutes");
+        Console.WriteLine($"Uppvaknandet completed in {ticks} steps ({ticks/(double)updatesPerSecond:F2} s), no retries.");
+        if(args.Length>1) File.WriteAllText(args[1],System.Text.Json.JsonSerializer.Serialize(samples,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+    }
+}
+
+for(int level=2;level<=3;level++)
 {
     run=new Run(level);
     frame=Tick();
@@ -196,7 +271,6 @@ for(int level=1;level<=3;level++)
     foreach(dynamic foe in frame.foes) Check(foe.kind!="boss","Only the finale has a boss");
     jumps=new Queue<int>(level switch
     {
-        1 => [650,1340,2200,2810],
         2 => [690,1470,2350,3040],
         _ => [680,1460,2370,3000]
     });
