@@ -22,7 +22,7 @@ public sealed class Run
     ];
 
     const double CoyoteTime = .12;
-    readonly PlatformMotor body = new(new Motion(390, 5100, 6600, 1800, 710, CoyoteTime, .14, AirJumps: 1),
+    readonly PlatformMotor body = new(new Motion(390, 3600, 4700, 1800, 710, CoyoteTime, .14, AirJumps: 1),
         Roofs.Select(b => new Platform(b[0]-10,b[0]+b[2]+10, Height-b[1], OneWay:true))
             .Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
         120, Height-430, baseline:null);

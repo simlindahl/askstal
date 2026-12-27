@@ -188,23 +188,23 @@ function storm(c,t,v,scene){
     c.restore();
   }
   scene.horizon??=cache(c,960,horizon,330);
-  for(let i=-Math.floor(mod(v*.037,960));i<960;i+=960){
+  for(let i=-mod(v*.037,960);i<960;i+=960){
     if(scene.horizon)c.drawImage(scene.horizon,i,0);
     else{c.save();c.translate(i,0);horizon(c);c.restore()}
   }
-  const offset=Math.floor(mod(v*.11,1440));
+  const offset=mod(v*.11,1440);
   for(let i=-offset;i<960;i+=1440){
     if(scene.city)c.drawImage(scene.city,i,0);
     else{c.save();c.translate(i,0);city(c);c.restore();}
   }
-  const trainX=1024-Math.floor(mod(v*.11+t*445,3500));
+  const trainX=1024-mod(v*.11+t*445,3500);
   if(trainX<960 && trainX>-460){
     scene.express??=cache(c,460,express,28);
     if(scene.express)c.drawImage(scene.express,trainX,294);
     else{c.save();c.translate(trainX,294);express(c);c.restore()}
   }
   c.save();
-  for(let x=46-Math.floor(mod(v*.36,640));x<960;x+=640){
+  for(let x=46-mod(v*.36,640);x<960;x+=640){
     if(x < -144)continue;
     if(scene.tower)c.drawImage(scene.tower,x,0);
     else{c.save();c.translate(x,0);tower(c);c.restore();}
@@ -337,11 +337,12 @@ function robot(c,p,t,motion={}){
   const won=mode==='won',lost=mode==='lost',done=won||lost;
   c.save();c.translate(p.x,p.y);c.scale(p.face,1);
   const air=!p.grounded&&!done, rush=p.dash>0&&!done;
-  const run=!air&&!done&&!p.braking&&Math.abs(p.vx)>6;
-  const stride=t*22,step=sin(stride),idle=sin(t*4);
+  const run=air||done?0:motion.run??0;
+  const stride=mod(motion.distance??0,124);
+  const step=cos(tau*(stride+5)/124),idle=sin(t*3);
   const slash=p.swing>0&&!done, swing=slash?1-p.swing/.30:0;
   const combo=p.combo || 1, thrust=combo===3, pull=sin(PI*swing);
-  const recoil=done?0:hurt, crouch=lost?10:landing*7, brake=p.braking&&!air&&!done;
+  const recoil=done?0:hurt, crouch=lost?10:landing*7;
   const liftOff=air?Math.max(-1,Math.min(1,-p.vy/620)):0;
   const shadow='#ad510f', amber='#ed8a12', cyan='#00ddff';
   if(!done && p.safe>0 && !reduced?.matches && sin(t*21)<0)c.globalAlpha*=.68;
@@ -352,9 +353,16 @@ function robot(c,p,t,motion={}){
 
   // Knee and ankle move separately, keeping the planted boot on the roof.
   for(const d of [-1,1]){
-    const x=rush?d*10-8:brake?d*15+4:air?d*16:run?step*d*16:d*(9+crouch*.42);
-    const y=rush?-4:air?(d>0?-11-5*liftOff:-5+3*liftOff):run?-Math.max(0,cos(stride)*d)*12:0;
-    const knee=x*.65+4+crouch*.45, bend=y*.55-12+crouch*.4;
+    // The boot travels backwards exactly as far as the hip advances in stance.
+    const phase=mod(stride+(d<0?62:0),124);
+    const recovery=Math.max(0,(phase-38)/86);
+    const swingX=-19+38*recovery-12*sin(tau*recovery);
+    const footX=phase<38?19-phase:swingX;
+    const footY=-12*sin(PI*recovery)**2;
+    const rest=d*(9+crouch*.42);
+    const x=rush?d*10-8:air?d*16:rest+(footX-rest)*run;
+    const y=rush?-4:air?(d>0?-11-5*liftOff:-5+3*liftOff):footY*run;
+    const knee=x*.52+5+crouch*.45-y*.25, bend=y*.55-12+crouch*.4;
     line(c,ink,8,0,-18+crouch,knee,bend,x,y-6);
     line(c,blue,2,knee,bend,x,y-6);
     dot(c,steel,knee,bend,3,1.5);
@@ -370,17 +378,17 @@ function robot(c,p,t,motion={}){
     }
     c.restore();
   }
-  const lean=(lost?.22:won?-.16:rush?.39:brake?-.23:run?.16:air?-.08*liftOff:0)
+  const lean=(lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0))
     +pull*(thrust?.18:.08)-recoil*.35;
-  const bounce=run?-Math.abs(step)*3:air||done?0:idle*1.35;
+  const bounce=air||done?0:idle*(1-run)+run*(2.15*cos(tau*(stride-17)/62)-1.5);
   // Rotate from the pelvis: the scarf, shoulders and head follow the hips.
   c.translate(rush?6:-recoil*4,-16+crouch+bounce+(rush?5:0));
   c.rotate(lean);c.scale(1+landing*.07,1-landing*.08+.055*liftOff);
   c.translate(0,16);
   // Two loose scarf ends trail the collar, with a delayed wave at the tip.
-  const flutter=t*(run||air||rush?14:7);
+  const flutter=mode==="title"?t*6:(motion.flutter??t*6);
   const wave=sin(flutter)*4,tip=sin(flutter-1.6)*6;
-  const lift=air?liftOff*14:run||rush?-6:lost?18:2;
+  const lift=air?liftOff*14:rush?-6:lost?18:2-8*run;
   for(const d of [-1,1]){
     c.save();c.translate(-8,-33);c.rotate(d*.10-lean*.8);
     const y=tip+lift+d*3;
@@ -392,7 +400,7 @@ function robot(c,p,t,motion={}){
   poly(c,gold,[-6,-29,10,-30,9,-18,0,-16]);
   box(c,ink,-1,-25,11,7);box(c,ice,2,-23,6,3);
   glow(c,5,-22,11+idle*3,'#01fffa78');
-  const arm=slash?-5*pull:run?-step*7:0;
+  const arm=slash?-5*pull:-step*run*10;
   line(c,ink,9,-9,-26,-20+arm,-23,-24+arm,-17);
   dot(c,gold,-13,-25,6,2);dot(c,steel,-24+arm,-17,5,2);
   line(c,amber,3,-27+arm,-19,-22+arm,-21);
@@ -427,7 +435,7 @@ function robot(c,p,t,motion={}){
     const angle=won?-1.03:thrust?-.04:air?cut:Math.min(.15,cut);
     c.save();c.translate(6,-26);c.rotate(angle-lean);
     const extension=thrust?.73+.27*pull:1;
-    c.scale((rush?.84:run?.91:1)*extension,side);
+    c.scale((rush?.84:1-run*.09)*extension,side);
     if(!won && !thrust){
       c.save();c.globalAlpha*=.28+.72*pull;
       if(side<0 && !air)c.scale(1,.50);
@@ -447,7 +455,7 @@ function robot(c,p,t,motion={}){
     box(c,ink,16,-11,7,22);box(c,ice,18,-8,3,16);
     dot(c,gold,10,0,7,2);c.restore();
   }else{
-    const handX=lost?14:rush?-13:16-arm, handY=lost?-20:rush?-14:-20-arm*.6;
+    const handX=lost?14:rush?-13:16-arm, handY=lost?-20:rush?-14:-23+arm*.45;
     line(c,ink,8,7,-28,handX,handY);dot(c,steel,handX,handY,7,3);
     box(c,ice,handX-3,handY-2,7,3);
   }
@@ -625,9 +633,9 @@ function feedback(c,s,scene,slow){
     const x=contact && s.impact?s.impact.x:p.x+(kind==='parry'?p.face*54:0);
     const y=contact && s.impact?s.impact.y:p.y-(['jump','land'].includes(kind)?0:28);
     if(kind==='parry')scene.parry=t;
-    if(contact || kind==='hurt' || kind==='parry'){
+    if(kind==='bossKill' || kind==='hurt'){
       scene.shake=t;
-      scene.strength=kind==='bossKill'?6:kind==='hurt'?4:2.5;
+      scene.strength=kind==='bossKill'?2:1;
     }
     scene.fx.push({x,y,kind,born:t,life:debris ? .66:.29,
       color:kind==='hurt'?red:contact?gold:kind==='land'?'#9aeaff':ice});
@@ -635,11 +643,11 @@ function feedback(c,s,scene,slow){
   scene.fx=scene.fx.filter(f=>t-f.born<f.life);
   const age=t-scene.shake;
   if(!slow && age>=0 && age<.17){
-    const d=scene.strength*(1-age/.17);
-    c.translate(480+d*cos(age*121),270+d*sin(age*164));
-    c.scale(1.026,1.026);c.translate(-480,-270);
+    const d=scene.strength*sin(PI*age/.17)**2;
+    c.translate(480+d*cos(age*58),270+d*sin(age*65));
+    c.scale(1+d/260,1+d/260);c.translate(-480,-270);
   }
-  return {mode:s.mode,landing:(p.landing||0)/.12,
+  return {mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:(p.landing||0)/.12,
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};
 }
 export function draw(ctx,state){
@@ -651,7 +659,7 @@ export function draw(ctx,state){
   }
 
   const slow=reduced?.matches;
-  const v=s.camera+(slow?0:t*310);
+  const v=s.camera+(slow?0:t*195);
   c.save();
   c.lineJoin='round';c.lineCap='round';
   const motion=feedback(c,s,scene,slow);
@@ -681,7 +689,7 @@ export function draw(ctx,state){
     c.save();
     c.beginPath();
     for(let i=0;i<86;i++){
-      const x=mod(noise(370+i)*1030-t*755,1030)-52, y=mod(noise(861+i)*565+t*435,565)-18;
+      const x=mod(noise(370+i)*1030-t*565,1030)-52, y=mod(noise(861+i)*565+t*435,565)-18;
       c.moveTo(x,y);c.lineTo(x+13+(i%7)*3,y-10);
     }
     c.strokeStyle='#bcdeff48';c.lineWidth=1;c.stroke();c.restore();

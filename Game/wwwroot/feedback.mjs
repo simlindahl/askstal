@@ -1,44 +1,64 @@
-// Fixed-step presentation timing. Keep input edges while the simulation freezes.
+// Run at 80% pace with the original simulation increment. This preserves
+// jump range and keeps two 120 Hz motor ticks per ordinary step.
+export const simulationHz=48;
+
 export function createFeedback(reduced) {
-  let freeze=0, slow=0, lead=0, camera=0, impact;
-  const pending=new Set();
+  let slow=0, camera=0, impact, previous;
+  let distance=0, run=0, lean=0, flutter=0;
   return {
-    step(dt,pressed,mode,interrupt){
-      for(const key of pressed)pending.add(key);
-      if(mode==='run' && !interrupt && !pending.has('pause')){
-        if(freeze>0){freeze--;return;}
-        if(slow>0){slow--;dt*=.38;}
-      }
-      const actions=new Set(pending);
-      pending.clear();
-      if(interrupt || actions.has('pause')){
-        actions.clear();
-        actions.add('pause');
-        freeze=0;
-      }
-      return {actions,dt};
+    step(pressed,interrupt){
+      if(interrupt)pressed=new Set(['pause']);
+      const dt=slow>0 ? .55/60 : 1/60;
+      if(slow>0)slow--;
+      return {actions:pressed,dt};
     },
     update(frame,dt){
       const {p,events,mode}=frame;
       if(frame.impact)impact=frame.impact;
-      if(mode==='pause')return;
-      if(events.includes('fall') || frame.time===0 || mode!=='run'){
-        freeze=slow=lead=0;
+      if(mode!=='run')return;
+      if(!previous || events.includes('fall') || frame.time===0){
+        slow=distance=run=lean=flutter=0;
         camera=frame.camera;
-        return;
+      }else{
+        if(events.includes('bossKill') && !reduced.matches)slow=18;
+        // A small, damped follow instead of swinging the camera on reversal.
+        const target=Math.max(0,Math.min(3180,p.x-346));
+        camera+=(target-camera)*(1-Math.exp(-dt*12));
+        const speed=Math.min(1,Math.abs(p.vx)/390);
+        if(p.grounded && previous.grounded && !p.dash)
+          distance+=Math.abs(p.x-previous.x);
+        run+=((p.grounded?speed:0)-run)*(1-Math.exp(-dt*21));
+        const tilt=p.braking?-.13:Math.sign(p.vx)*p.face*speed*.16;
+        lean+=(tilt-lean)*(1-Math.exp(-dt*16));
+        flutter+=dt*(6+speed*6);
       }
-      if(!reduced.matches){
-        if(events.includes('bossKill')){slow=34;freeze=4;}
-        else if(events.includes('hit') || events.includes('parry'))freeze=2;
-        const direction=Math.sign(p.vx);
-        // Keep the landing site visible, including when reversing at speed.
-        const target=direction<0?-300:direction>0?42:0;
-        lead+=(target-lead)*(1-Math.exp(-dt*5));
-        camera=Math.round(Math.max(0,Math.min(3180,p.x-310+lead)));
-      }else camera=frame.camera;
+      previous=p;
     },
-    view(){return {camera,impact}}
+    view(){return {camera,impact,distance,run,lean,flutter}}
   };
+}
+
+// Interpolate presentation only. Never blend across respawns or menu changes.
+export function interpolate(a,b,u){
+  if(!a || a.mode!==b.mode || b.mode!=='run' || b.events.includes('fall') ||
+    Math.abs(a.p.x-b.p.x)>40)return b;
+  const mix=(x,y)=>x+(y-x)*u;
+  const point=(old,next)=>({...next,x:mix(old.x,next.x),y:mix(old.y,next.y)});
+  const p=point(a.p,b.p);
+  if(a.p.swing>=b.p.swing)p.swing=mix(a.p.swing,b.p.swing);
+  const foes=b.foes.map(f=>{
+    const old=a.foes.find(v=>v.id===f.id);
+    return old?point(old,f):f;
+  });
+  const shots=b.shots.map((s,i)=>{
+    const old=a.shots[i];
+    return old && old.vx===s.vx && Math.abs(old.x-s.x)<12 && old.y===s.y?point(old,s):s;
+  });
+  const hazards=b.hazards.map((h,i)=>point(a.hazards[i],h));
+  const result={...b,p,foes,shots,hazards};
+  for(const key of ['time','camera','distance','run','lean','flutter'])
+    result[key]=mix(a[key],b[key]);
+  return result;
 }
 
 export function rumble(events){
