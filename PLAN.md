@@ -1,5 +1,13 @@
 # Åskstål · vägen till 1.0
 
+## Speltid och banlängd
+
+Sikta på 3–5 minuters aktiv speltid per bana vid ett normalt genomspel utan omstarter. Räkna in bossstrider och räkna bort menyer och pauser. Fyra banor ger 12–20 minuter per kapitel. Sex kapitel ger 24 banor och 72–120 minuter totalt.
+
+Rekordförsök får gå snabbare. Behåll rörelsehastigheten och bygg ut banorna med varierade avsnitt, kontrollpunkter och valfria genvägar. Undvik påtvingad väntan.
+
+Nästa steg är att bygga ut Uppvaknandet som provbana. Mät flera genomspel på Galaxy Tab, skilj vanliga lopp från rekordförsök och kontrollera att varje avsnitt tillför något. Använd resultatet för att justera övriga tre banor innan arbetet med Neonhamnen börjar.
+
 ## Etapp 1 · Spelkänsla och personbästa
 
 Hjälten får vila, blinka, bromsa och fira. Kameran följer mjukt vid vändning. Träffar och pareringar får kort tyngd i rörelsen. Varje bana får ett eget rekord så att Elliot kan välja en favorit och utmana sig själv.
@@ -20,4 +28,4 @@ Fyra banor på en gemensam karta, med tre kugghjul per bana.
 
 ## Efter speltestet
 
-Justera tempo, svårighetsgrad och läsbarhet utifrån speltestet. Neonhamnen är nästa föreslagna kapitel och syns som en förhandstitt. Långsiktig idé är sex kapitel med fyra banor vardera. Prioritera nya spelmoment framför fler banor med samma hinder.
+Justera tempo, svårighetsgrad och läsbarhet utifrån speltestet. Neonhamnen är nästa föreslagna kapitel och syns som en förhandstitt. Prioritera nya spelmoment framför fler banor med samma hinder.
