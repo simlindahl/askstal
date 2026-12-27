@@ -16,7 +16,7 @@
 #result div:first-child{border-color:var(--gold)}
 #result div:first-child b{color:var(--gold)}
 #panel .pips{letter-spacing:.1em;color:var(--gold)}
-[data-mode=won] #panel{animation:win-card .94s ease-out both;background:linear-gradient(180deg,#100425f5,#230a49c9 62%,#120c28b3)}
+[data-mode=won] #panel{animation:win-card .94s ease-out both;background:radial-gradient(ellipse 40% 24% at 50% 32%,#ff476623,transparent),linear-gradient(180deg,#100425f5,#230a49c9 62%,#120c28b3)}
 @keyframes win-card{0%,62%{opacity:0;transform:translateY(-3%)}100%{opacity:1;transform:none}}
 [data-mode=won] #heading{font-size:6.4cqw}
 [data-mode=won] #panel,[data-mode=lost] #panel{padding-bottom:6cqw}

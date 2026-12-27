@@ -2,7 +2,8 @@ main[data-mode=map] > :is(#panel,#tools,aside,nav){display:none}
 #route-map{
   position:absolute;inset:0;overflow:hidden;isolation:isolate;z-index:10;
   font:900 2cqw/1 Arial,sans-serif;color:#fff4d9;
-  background:linear-gradient(#13062dc9,#26062d0d 37%,#220a3c55 62%,#120326e3),
+  background:radial-gradient(ellipse 60% 28% at 52% 70%,#12baf12e,transparent),
+    linear-gradient(#13062dc9,#26062d0d 37%,#220a3c55 62%,#120326e3),
     url(./noir-atlas.webp) -0.12cqw -0.12cqw/121.91cqw auto no-repeat,#160b30;
 }
 #route-map button{
@@ -39,7 +40,7 @@ main[data-mode=map] > :is(#panel,#tools,aside,nav){display:none}
 .route-stop:disabled .stop-emblem{background:#412655;color:#d2a9ed;box-shadow:0 .45cqw #0e0223}
 .route-stop[aria-current] .stop-emblem{
   background:linear-gradient(#fff991 12%,#ffcb26 14% 73%,#ff8822 75%);
-  box-shadow:0 0 0 .28cqw white,0 0 0 .6cqw #ff115e,0 0 2cqw #ff1285;
+  box-shadow:0 0 0 .28cqw white,0 0 0 .6cqw #ff115e,0 0 2cqw #ff1285,0 0 6cqw #ff8c347d;
 }
 .route-stop[aria-current]::before{
   content:'';position:absolute;top:-3.8cqw;width:4cqw;height:2.1cqw;

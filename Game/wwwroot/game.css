@@ -9,7 +9,9 @@ section{
 }
 :is([data-mode=title],[data-mode=loading]) section{
   justify-content:flex-start;padding:1.75% 0 0;
-  background:linear-gradient(180deg,#0b0226a6,transparent 31% 63%,#0b022680 94%),url("./noir.webp") center/cover no-repeat,#190b32;
+  background:radial-gradient(ellipse 20% 11% at 60% 48%,#89fff94d,transparent),
+    radial-gradient(ellipse 18% 24% at 70% 41%,#ff226b35,transparent),
+    linear-gradient(180deg,#0b0226a6,transparent 31% 63%,#0b022680 94%),url("./noir.webp") center/cover no-repeat,#190b32;
 }
 small{
   font:900 1.65cqw/1 Arial,sans-serif;letter-spacing:.25em;color:var(--cyan);text-shadow:.1em .12em var(--ink);

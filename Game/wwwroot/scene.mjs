@@ -45,7 +45,10 @@ const weather = [
 function skyline(c,t,v,sweep,level){
   if(level===1){
     const x=645-sweep*.035;
-    glow(c,x,143,170,'#ff8159ab');
+    for(const [offset,w] of [[-60,72],[45,20],[72,7]])
+      poly(c,'#ffb35a24',[x+offset,130,x+offset+w,130,x+offset+w-180,445,x+offset-260,445]);
+    glow(c,x,143,208,'#ff7848a1');
+    c.tile('halo',x-343,123,686,42,'#ffb748bd');
     c.save();c.globalAlpha*=.52;
     dot(c,'#ffae54',x,143,54);
     for(let i=0;i<5;i++){
@@ -58,7 +61,7 @@ function skyline(c,t,v,sweep,level){
     for(let x=352-mod(v*.56,765);x<1020;x+=765){
       line(c,ink,6,x,205,x,134);
       poly(c,'#100d37eb',[x-54,133,x+60,133,x+51,175,x-62,175],3);
-      glow(c,x,154,83,'#1affff65');
+      glow(c,x,154,90,'#1affff97');
       for(let j=-1;j<=1;j++){
         const a=x+j*27;
         line(c,'#058fc1',11,a-7,144,a+7,155,a-7,166);
@@ -79,12 +82,13 @@ function skyline(c,t,v,sweep,level){
         for(let i=0;i<4;i++)line(c,'#936cff',3,a-10,149+i*9,a+10,149+i*9);
         dot(c,ice,a,121,5);glow(c,a,121,21,'#00edffad');
       }
+      c.tile('halo',x-115,76,230,92,'#9774ff99');
       const y=123+sin(Math.floor(t*8))*9;
       line(c,'#d748ff88',7,x-49,121,x-13,y-12,x-18,y+4,x+17,y,x+49,121);
       line(c,'#afffff',1.5,x-49,121,x-13,y-12,x-18,y+4,x+17,y,x+49,121);
     }
   }else{
-    glow(c,740,196,325,'#ff064339');
+    glow(c,740,154,245,'#ff06434a');
     for(let i=0;i<13;i++){
       const x=mod(noise(i)*1000-v*.38,1000),y=mod(354*noise(i+90)-t*79,354)+64;
       line(c,'#ff726dce',1.6,x,y,x+8,y+5);
@@ -118,7 +122,8 @@ function district(c,n,t,v,x){
         c.rotate(tau/3);
       }
       dot(c,'#78fcff',0,0,6,3);c.restore();
-      glow(c,a,185,51,'#48dcff80');
+      glow(c,a,185,125,'#00e4ff8a');
+      c.tile('halo',a-141,176,282,18,'#8effffea');
     }
   }else if(n===2){
     // The suspension bridge cables sag towards the middle of each span.
@@ -133,7 +138,8 @@ function district(c,n,t,v,x){
       line(c,'#ff73b7',2,...cable);
       poly(c,'#280f3c',[a-26,430,a-8,90,a+8,90,a+26,430],4);
       line(c,'#cb3c9c',3,a+7,113,a+19,360);
-      dot(c,'#ff9585',a,90,5);glow(c,a,90,39,'#ff2a6ccc');
+      dot(c,'#ff9585',a,90,5);glow(c,a,90,116,'#ff126dcc');
+      c.tile('halo',a-145,76,290,28,'#ffbdcadd');
     }
   }else if(n===3){
     // Recessed maintenance lights frame the tunnel's viewing bays.
@@ -144,7 +150,10 @@ function district(c,n,t,v,x){
       line(c,'#563254',6,a-59,112,a-14,168,a-14,293,a-50,328);
       line(c,'#662337',12,a+86,110,a+315,110);
       line(c,'#ff814d',4,a+96,110,a+305,110);
-      glow(c,a+200,107,137,'#fe503743');
+      poly(c,'#ff863125',[a+98,110,a+302,110,a+380,425,a+15,425]);
+      c.tile('halo',a+14,12,372,265,'#ff532f85');
+      c.tile('halo',a-30,83,460,55,'#ffb358e0');
+      line(c,'#fff5b4',2,a+100,110,a+300,110);
       for(let j=0;j<3;j++)line(c,'#dc4357',5,a-11,183+j*20,a+11,173+j*20);
     }
     line(c,'#e34950',3,0,331,960,331);
@@ -161,6 +170,8 @@ function district(c,n,t,v,x){
         c.rotate(tau/10);
       }
       c.restore();
+      c.tile('halo',a-160,108,320,92,'#714dffbf');
+      glow(c,a,154,53,'#49faff9f');
       poly(c,'#b6f2ff',[a+11,131,a-21,163,a-3,163,a-10,187,a+22,154,a+4,154],2);
     }
     skyline(c,t,v,x,3);
@@ -185,7 +196,8 @@ function storm(c,t,v,scene,sweep,level,starts){
   const long=level===1 && starts?.length===5;
   // The skyline pans with the player. The viaduct pillars pass at train speed.
   const pan=long?129*(1-cos(sweep/3800)):Math.min(sweep*.08,259);
-  c.tile('sky',-pan,-89,1220,686);
+  // Grade the skyline during its existing atlas draw, before the emitters.
+  c.tile('sky',-pan,-89,1220,686,'#b3a5d6');
   let palette=weather[level];
   if(long)palette=districtBlend(c,t,v,sweep+310,starts);
   else{
@@ -274,6 +286,7 @@ function car(c,x,y,w,t,i,camera,gap,rim){
     line(c,blue,1.4,w,base-16,w+gap*.28,base-15,w+gap*.54,base-10,w+gap,base-16);
   }
   c.tile('car'+i,0,0,w,base);
+  c.tile('halo',0,-22,w,44,rim+'61');
   // A separate dark undercarriage, violet rim and rain spray.
   box(c,ink,8,base-3,w-16,6);
   line(c,rim,1,12,base-3,w-13,base-3);
@@ -446,6 +459,8 @@ function robot(c,p,t,motion={}){
   poly(c,shadow,[-13,-46,-5,-39,3,-33,-10,-36]);
   poly(c,ink,[-13,-60,2,-56,12,-52,3,-54]);
   flash(-11,-60,0,-58,12,-54,20,-50);
+  line(c,'#fffdd1',1.8,-14,-60,0,-57,12,-54);
+  line(c,ice,1.4,21,-49,17,-42);
   pen(1,-7,-54,-4,-50,-6,-51);
   pen(.8,2,-53,5,-52);
   for(let i=0;i<3;i++)pen(.8,-9+i*2,-47,-10+i*2,-45);
@@ -492,6 +507,7 @@ function robot(c,p,t,motion={}){
       for(const d of [-1,1])poly(c,ice,[23,d*16,94,d*10,54,d*15]);
       glow(c,91,0,22,'#43fbff99');
     }
+    c.tile('halo',23,-29,108,58,'#00ffefd0');
     const edge=parry>0?gold:cyan;
     pen(8,4,0,26,0);
     line(c,steel,3,7,-1,23,-1);
@@ -597,6 +613,7 @@ function enemy(c,f,t,recoil){
       line(c,lilac,2,-9,-53,-6,-57,0,-59);
       c.restore();
     }
+    c.tile('halo',-69,-67,146,40,core+'65');
     dot(c,ink,4,-47,19);
     dot(c,core,4,-47,14);
     glow(c,4,-47,26+wind*12,core+'88');
@@ -906,6 +923,7 @@ export function draw(ctx,state){
   const motion=feedback(c,s,scene,slow);
   const palette=storm(c,slow?0:t,v,scene,s.camera,level,s.sections);
   c.translate(-s.camera,0);
+  glow(c,p.x,p.y-40,147,'#06041bcc');
   s.platforms.forEach(([x,y,w],i)=>{
     if(s.assist===i){
       support(c,x,y,-1,s.extension,t);
@@ -914,6 +932,20 @@ export function draw(ctx,state){
     const gap=s.platforms[i+1]?s.platforms[i+1][0]-x-w:0;
     if(x<s.camera+1100 && x+w+gap>s.camera-100)car(c,x,y,w,t,level===1?(carTextures[w]??0):i,s.camera,gap,palette.rim);
   });
+  // A short contact shadow and reflected blade light stay on the wet roof.
+  for(const [x,y,w] of s.platforms){
+    const height=y-p.y;
+    if(height< -4 || height>125 || p.x<x || p.x>x+w)continue;
+    const spread=Math.min(100,p.x-x,x+w-p.x);
+    if(spread<3)break;
+    c.save();
+    c.globalAlpha=Math.max(0,1-Math.max(0,height)/125);
+    c.tile('halo',p.x-spread,y-16,2*spread,35,p.swing>0?'#29fffcc7':'#47e8ff68');
+    const shade=Math.min(39,spread);
+    c.tile('halo',p.x-shade,y-4,2*shade,13,'#05011aff');
+    c.restore();
+    break;
+  }
   markers(c,s,slow?0:t);
   for(const g of s.gears??[]){
     if(!g.taken && g.x>=s.camera-35 && g.x<=s.camera+995)gear(c,g.x,g.y,slow?0:t);

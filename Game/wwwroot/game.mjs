@@ -58,13 +58,23 @@ export async function start(sim) {
     c=canvas.getContext('2d');
     c.tile=(key,x,y,w,h,color)=>{
       if(key==='halo'){
-        const r=w/2;
-        const gradient=c.createRadialGradient(x+r,y+r,0,x+r,y+r,r);
+        c.save();
+        c.translate(x+w/2,y+h/2);
+        c.scale(w/2,h/2);
+        const gradient=c.createRadialGradient(0,0,0,0,0,1);
         gradient.addColorStop(0,color);gradient.addColorStop(1,color.slice(0,7)+'00');
-        c.fillStyle=gradient;c.fillRect(x,y,w,h);
+        c.fillStyle=gradient;c.fillRect(-1,-1,2,2);
+        c.restore();
       }else{
         const f=frames[key];
         c.drawImage(image,...f,x,y,w??f[2],h??f[3]);
+        if(key==='sky' && color){
+          c.save();
+          c.globalCompositeOperation='multiply';
+          c.fillStyle=color;
+          c.fillRect(x,y,w,h);
+          c.restore();
+        }
       }
     };
   }
