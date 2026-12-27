@@ -7,6 +7,9 @@ const mod=(a,b)=>a-b*Math.floor(a/b);
 const noise=n=>mod(Math.sin(27.29*n+89.2)*43759,1);
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const scenes=new WeakMap();
+const rain=Array.from({length:86},(_,i)=>({
+  x:noise(370+i)*1030, y:noise(861+i)*565, length:13+(i%7)*3
+}));
 
 function box(c,color,x,y,w,h){
   c.fillStyle=color;c.fillRect(x,y,w,h);
@@ -175,15 +178,29 @@ function storm(c,t,v,scene){
     const x=365+noise(seed)*450;
     c.save();c.globalAlpha=(1-a/2.1)**2;
     glow(c,x,122,205,'#e48cff99');
-    for(let branch=0;branch<3;branch++){
-      const points=[x,113];
-      for(let j=1;j<=32;j++){
-        const n=noise(seed*100+branch*32+j);
-        points.push(x+[9,-10,4][branch]*j+Math.round(n*21)-10,
-          113+[-4,5,4][branch]*j+Math.round(noise(j+seed)*15)-7);
-      }
+    if(scene.seed!==seed){
+      scene.seed=seed;
+      scene.bolts=Array.from({length:3},(_,branch)=>{
+        const points=[x,113];
+        for(let j=1;j<=32;j++){
+          const n=noise(seed*100+branch*32+j);
+          points.push(x+[9,-10,4][branch]*j+Math.round(n*21)-10,
+            113+[-4,5,4][branch]*j+Math.round(noise(j+seed)*15)-7);
+        }
+        if(typeof Path2D==='undefined')return points;
+        const bolt=new Path2D();
+        bolt.moveTo(x,113);
+        for(let i=2;i<points.length;i+=2)bolt.lineTo(points[i],points[i+1]);
+        return bolt;
+      });
+    }
+    for(const [branch,bolt] of scene.bolts.entries()){
       for(const [w,color] of [[17,'#a834ff37'],[7,'#ec71ff91'],[2,white]])
-        line(c,color,branch===2?w*.55:w,...points);
+      {
+        const width=branch===2?w*.55:w;
+        if(Array.isArray(bolt))line(c,color,width,...bolt);
+        else{c.strokeStyle=color;c.lineWidth=width;c.stroke(bolt);}
+      }
     }
     c.restore();
   }
@@ -244,10 +261,12 @@ function support(c,x,y,side,width,t){
   line(c,ice,3,5,-12+a,width/2,-6+a,width-5,-12+a);
   c.restore();
 }
-function car(c,x,y,w,t,i){
+function car(c,x,y,w,t,i,camera){
+  const left=camera-x-16, right=camera-x+960+16;
   c.save();c.translate(x,y);
   const axle=480-y, base=axle+8, violet='#373053', shadow='#100c23';
   for(const a of [64,115,w-115,w-64]){
+    if(a+32<left || a-32>right)continue;
     dot(c,shadow,a,axle,28,5);dot(c,violet,a,axle,22,3);
     for(let k=0;k<4;k++){
       const r=t*14+k*PI/2;
@@ -331,6 +350,7 @@ function car(c,x,y,w,t,i){
 
   for(let j=0;j<6;j++){
     const a=mod(j*w/6-t*145,w), neon=j%2?'#ff39b6':'#30faff';
+    if(a+42<left || a-16>right)continue;
     const width=Math.min(w-a,42);
     box(c,neon,a,0,width,3);
     box(c,white,a,0,width*.6,1);
@@ -338,6 +358,7 @@ function car(c,x,y,w,t,i){
     glow(c,a,1,16,neon+'99');
   }
   for(const a of [64,w-64]){
+    if(a<left || a-104>right)continue;
     for(let k=0;k<7;k++){
       const r=mod(t*3+k*.382,1), px=a-90*r, py=axle+28-(20+k*7)*r*(1-r);
       line(c,k%2?'#ff6432':sun,1.5,px,py,px-13,py-2);
@@ -689,14 +710,15 @@ export function draw(ctx,state){
       support(c,x,y,-1,s.extension,t);
       support(c,x+w,y,1,s.extension,t);
     }
-    if(x<s.camera+1100 && x+w>s.camera-100)car(c,x,y,w,t,i);
+    if(x<s.camera+1100 && x+w>s.camera-100)car(c,x,y,w,t,i,s.camera);
   });
   markers(c,s,t);
-  for(const h of s.hazards)trap(c,h,t);
+  for(const h of s.hazards)if(h.x+h.w>s.camera && h.x-h.w<s.camera+960)trap(c,h,t);
   for(const f of s.foes){
     if(f.x<s.camera+1140 && f.x>s.camera-180)enemy(c,f,t);
   }
   for(const b of s.shots){
+    if(b.x<s.camera-40 || b.x>s.camera+1000)continue;
     glow(c,b.x,b.y,35,'#ff3159ac');
     line(c,red,13,b.x,b.y,b.x-Math.sign(b.vx)*19,b.y);dot(c,sun,b.x,b.y,6);
   }
@@ -711,9 +733,9 @@ export function draw(ctx,state){
   if(!slow){
     c.save();
     c.beginPath();
-    for(let i=0;i<86;i++){
-      const x=mod(noise(370+i)*1030-t*565,1030)-52, y=mod(noise(861+i)*565+t*435,565)-18;
-      c.moveTo(x,y);c.lineTo(x+13+(i%7)*3,y-10);
+    for(const drop of rain){
+      const x=mod(drop.x-t*565,1030)-52, y=mod(drop.y+t*435,565)-18;
+      c.moveTo(x,y);c.lineTo(x+drop.length,y-10);
     }
     c.strokeStyle='#bcdeff48';c.lineWidth=1;c.stroke();c.restore();
   }
