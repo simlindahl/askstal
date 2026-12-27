@@ -1,3 +1,4 @@
+import {createFeedback,rumble} from './feedback.mjs';
 import {createScore} from './score.mjs';
 import {draw} from './render.mjs';
 import {createInput} from './runtime/input.mjs';
@@ -5,6 +6,10 @@ import {createLoop} from './runtime/loop.mjs';
 import {createEffects} from './runtime/effects.mjs';
 
 const cues={
+  land:[['noise',500,90,.085,.12]],
+  doubleJump:[['noise',650,2800,.16,.14]],
+  kill:[['noise',2600,140,.22,.28]],
+  bossKill:[['noise',1600,60,.85,.39],['sine',112,32,.74,.27]],
   jump:[['triangle',200,690,.18,.19]], dash:[['noise',420,4200,.32,.5]],
   slash:[['noise',5400,350,.23,.49]], hit:[['triangle',214,35,.23,.45],['noise',2700,145,.17,.48]],
   hurt:[['sawtooth',170,55,.31,.16]], fall:[['triangle',395,51,.55,.23]],
@@ -61,7 +66,9 @@ export function start(sim) {
   const root=document.querySelector('main'), c=root.querySelector('canvas').getContext('2d');
   const go=root.querySelector('#go'), air=root.querySelector('#air');
   const step=(...args)=>sim.invokeMethod('Step',...args);
-  let frame=step(0,0,false,false,false,false), flag=0, events=[], requestPause=false;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const feedback=createFeedback(reduced);
+  let frame=step(0,0,false,false,false,false,false), flag=0, events=[], requestPause=false;
   const effects=createEffects(cues);
   const sound=root.querySelector('#sound');
   const music=createScore();
@@ -121,8 +128,11 @@ export function start(sim) {
   show('title');
   createLoop({
     update(dt){
-      const {held,pressed}=input.sample();
+      const {held,pressed:edges}=input.sample();
       const mode=root.dataset.mode;
+      const tick=feedback.step(dt,edges,mode,requestPause);
+      if(!tick)return;
+      const pressed=tick.actions;
       const jump=pressed.has('jump');
       if(pressed.size)effects.unlock();
       if(mode==='title'){
@@ -131,8 +141,10 @@ export function start(sim) {
       }
       const pause=requestPause || pressed.has('pause') || (mode==='pause'&&jump);
       requestPause=false;
-      frame=step(dt,Number(held.has('right'))-Number(held.has('left')),jump&&mode!=='pause',
-        pressed.has('dash'),pressed.has('attack'),pause);
+      frame=step(tick.dt,Number(held.has('right'))-Number(held.has('left')),jump&&mode!=='pause',
+        pressed.has('dash'),pressed.has('attack'),pause,held.has('jump'));
+      feedback.update(frame,tick.dt);
+      if(!reduced.matches && frame.events.length)rumble(frame.events);
       if(mode==='lost'||mode==='won')flag=0;
       if(frame.events.includes('checkpoint'))flag=frame.time+1.4;
       const nextArena=inArena(frame);
@@ -145,7 +157,7 @@ export function start(sim) {
     render(){
       const title=root.dataset.mode==='title';
       c.save();
-      draw(c,{...frame,time:title?performance.now()/1000:frame.time,events});
+      draw(c,{...frame,...feedback.view(),mode:root.dataset.mode,time:title?performance.now()/1000:frame.time,events});
       c.restore();
       if(!title)hud(c,frame,flag);
       if(events.length)effects.play(events);

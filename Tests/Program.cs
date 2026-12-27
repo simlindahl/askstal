@@ -7,8 +7,8 @@ static void Check(bool ok,string detail)
 
 const double dt=1d/60;
 var run=new Run();
-dynamic Tick(int axis=0,bool jump=false,bool dash=false,bool attack=false,bool pause=false)
-    => run.Step(dt,axis,jump,dash,attack,pause);
+dynamic Tick(int axis=0,bool jump=false,bool dash=false,bool attack=false,bool pause=false,bool held=true)
+    => run.Step(dt,axis,jump,dash,attack,pause,held);
 
 dynamic frame=Tick();
 var snapshots=new List<object> { frame };
@@ -33,7 +33,11 @@ for(int i=0;i<1800 && frame.mode=="run";i++)
         }
     }
     frame=Tick(axis,jump,attack:i%20==0);
-    foreach(string name in frame.events) events.Add(name);
+    foreach(string name in frame.events)
+    {
+        events.Add(name);
+        if(name is "kill" or "bossKill") Check(frame.impact!=null,"Impact at defeated enemy");
+    }
     if((snapshots.Count==1 && frame.p.x>1000) || (snapshots.Count==2 && phases.Contains(2)))
         snapshots.Add(frame);
 }
@@ -43,6 +47,7 @@ Check(frame.mode=="won" && frame.p.hp>0 && frame.p.x>=frame.exit,"Reach exit ali
 Check(phases.SetEquals([1,2,3]), "All boss phases reached");
 Check(events.Contains("checkpoint") && events.Contains("hit") && events.Contains("win"),"Progress events");
 Check(events.Contains("shot") && events.Contains("parry"),"Boss volleys and blade deflection");
+Check(events.Contains("kill") && events.Contains("bossKill") && events.Contains("land"),"Combat and landing cues");
 Check(!events.Contains("fall"),"Victory route should clear all roof gaps");
 frame=Tick(jump:true);
 Check(frame.mode=="run" && frame.checkpoint==0 && frame.p.x==120 && frame.p.hp==5,"Victory restarts entire level");
@@ -66,6 +71,7 @@ frame=Tick();
 for(int i=0;i<240 && frame.p.hp==5;i++)
     frame=Tick(frame.p.x<335 ? 1:0);
 Check(frame.p.hp==4 && frame.p.safe>0,"Drone attack inflicts damage");
+Check(frame.p.hurt>0 && frame.p.vy<0 && frame.p.vx<0,"Drone knocks player away");
 for(int i=0;i<60;i++) frame=Tick();
 Check(frame.p.hp==4,"Recovery protects the player");
 
@@ -96,4 +102,42 @@ for(int i=0;i<600 && frame.mode=="run";i++) frame=Tick(-1);
 Check(frame.mode=="lost" && frame.p.hp==0,"No lives left");
 frame=Tick(jump:true);
 Check(frame.mode=="run" && frame.p.hp==5 && frame.p.x==frame.checkpointX,"Retry keeps flag");
-Console.WriteLine("Combat, movement, checkpoints and boss lock passed.");
+double JumpHeight(bool held)
+{
+    run=new Run();
+    dynamic f=Tick(jump:true,held:held);
+    for(int i=0;i<60 && f.p.vy<0;i++) f=Tick(held:held);
+    return 430-f.p.y;
+}
+double tap=JumpHeight(false), full=JumpHeight(true);
+Check(tap>65 && full>tap+45,"Tap clears low obstacles, hold for full height");
+
+run=new Run();
+for(int i=0;i<10;i++) Tick(1);
+Check(Tick().p.braking,"Skid on release");
+for(int i=0;i<5;i++) frame=Tick();
+Check(frame.p.vx==0 && !frame.p.braking,"Quick stop");
+Check(Tick(attack:true).p.combo==1,"First slash");
+for(int i=0;i<15;i++) Tick();
+Tick(attack:true);
+for(int i=0;i<5;i++) frame=Tick();
+Check(frame.p.combo==2,"A slightly early second attack is buffered");
+for(int i=0;i<45;i++) Tick();
+Check(Tick(attack:true).p.combo==1,"Chain expires");
+
+run=new Run();
+frame=Tick();
+for(int i=0;i<160 && frame.p.grounded;i++) frame=Tick(1,attack:i%20==0);
+Check(!frame.p.grounded && frame.p.x>=770,"Step off first car");
+for(int i=0;i<3;i++) Tick(1);
+frame=Tick(1,jump:true);
+Check(frame.p.vy < -600 && !frame.p.airJump,"Grace after leaving the roof");
+for(int i=0;i<12;i++) Tick(1);
+frame=Tick(1,jump:true);
+Check(frame.p.airJump,"Grace preserves the second jump");
+for(int i=0;i<80 && (frame.p.vy<0 || frame.p.y<340);i++) frame=Tick(1);
+frame=Tick(1,jump:true);
+Check(frame.p.vy>0,"Third press waits for a roof");
+for(int i=0;i<9 && frame.p.vy>=0;i++) frame=Tick(1);
+Check(frame.p.vy<0 && !frame.p.airJump,"Buffered launch on landing");
+Console.WriteLine("Combat, movement, input buffers, checkpoints and boss lock passed.");

@@ -14,6 +14,6 @@ public sealed class GameBridge
     readonly Run simulation = new();
 
     [JSInvokable]
-    public object Step(double dt, int axis, bool jump, bool dash, bool attack, bool pause)
-        => simulation.Step(dt,axis,jump,dash,attack,pause);
+    public object Step(double dt, int axis, bool jump, bool dash, bool attack, bool pause, bool jumpHeld)
+        => simulation.Step(dt,axis,jump,dash,attack,pause,jumpHeld);
 }

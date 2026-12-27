@@ -21,7 +21,8 @@ public sealed class Run
         new(3610, 6, Phase(.70, 145, []), Phase(.55, 190, [-30]), Phase(.44, 240, [-30,-90]))
     ];
 
-    readonly PlatformMotor body = new(new Motion(390, 4500, 5800, 1800, 710, .12, .14, AirJumps: 1),
+    const double CoyoteTime = .12;
+    readonly PlatformMotor body = new(new Motion(390, 5100, 6600, 1800, 710, CoyoteTime, .14, AirJumps: 1),
         Roofs.Select(b => new Platform(b[0]-10,b[0]+b[2]+10, Height-b[1], OneWay:true))
             .Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
         120, Height-430, baseline:null);
@@ -31,12 +32,17 @@ public sealed class Run
     Health health = new(MaxHp, 1.65);
     string mode = "run";
     int face = 1, checkpoint, swingId;
-    double time, dash, cool, swing;
+    double time, dash, cool, swing, comboWindow, attackBuffer, landing, hurt, lastGround;
+    int combo;
+    bool airJump, braking, canCutJump;
+    public readonly record struct Impact(double X, double Y);
+    Impact? impact;
 
-    public object Step(double dt, int axis, bool jump, bool dash, bool attack, bool pause)
+    public object Step(double dt, int axis, bool jump, bool dash, bool attack, bool pause, bool jumpHeld=true)
     {
         if (!double.IsFinite(dt) || dt < 0) throw new ArgumentOutOfRangeException(nameof(dt));
         sounds.Clear();
+        impact = null;
         if (mode is "won" or "lost")
         {
             if (jump)
@@ -52,18 +58,18 @@ public sealed class Run
         else
         {
             if (pause) mode = mode == "pause" ? "run" : "pause";
-            if (mode == "run") Advance(Math.Min(.1,dt), Math.Sign(axis), jump, dash, attack);
+            if (mode == "run") Advance(Math.Min(.1,dt), Math.Sign(axis), jump, dash, attack, jumpHeld);
         }
 
         var p = new {x=body.X, y=Height-body.Y, vx=body.Vx, vy=-body.Vy, face, hp=health.Points,
-            maxHp=MaxHp, dash=this.dash, cool, swing, safe=health.InvulnerableFor, grounded=body.Grounded};
+            combo, braking, airJump, landing, hurt, maxHp=MaxHp, dash=this.dash, cool, swing, safe=health.InvulnerableFor, grounded=body.Grounded};
         var foes = enemies.Select((e,id) => new {
             id, kind=IsBoss(id) ? "boss" : "drone", x=e.X, y=Y(id), face=e.Face, hp=e.Hp, maxHp=e.MaxHp,
             state=e.State.ToString().ToLowerInvariant(), timer=e.Timer, phase=e.Phase, reach=e.Pattern.Reach,
             windup=e.Pattern.Movement.Windup
         }).Where(f=>f.hp>0).ToArray();
         return new {
-            mode, time, camera=Math.Clamp(body.X-310,0,3180), p, foes, platforms=Roofs, hazards=Traps(),
+            mode, time, impact, camera=Math.Clamp(body.X-310,0,3180), p, foes, platforms=Roofs, hazards=Traps(),
             shots=shots.Select(s=>new{x=s.X,y=s.Y,vx=s.Vx,vy=s.Vy}).ToArray(),
             exit=Exit, checkpoint, checkpointX=Flag, events=sounds.ToArray()
         };
@@ -90,16 +96,23 @@ public sealed class Run
         body.Reset(checkpoint==0 ? 120 : Flag, Height-(checkpoint==0 ? 430 : 420));
         shots.Clear();
         face = 1;
-        dash = cool = swing = 0;
+        dash = cool = swing = comboWindow = attackBuffer = landing = hurt = 0;
+        combo = 0;
+        airJump = braking = canCutJump = false;
+        lastGround = time;
     }
 
-    void Advance(double dt, int axis, bool jump, bool rush, bool attack)
+    void Advance(double dt, int axis, bool jump, bool rush, bool attack, bool jumpHeld)
     {
         time += dt;
         health.Advance(dt);
         dash = Math.Max(0,dash-dt);
         cool = Math.Max(0,cool-dt);
         swing = Math.Max(0,swing-dt);
+        landing = Math.Max(0,landing-dt);
+        hurt = Math.Max(0,hurt-dt);
+        comboWindow = Math.Max(0,comboWindow-dt);
+        attackBuffer = attack ? .10 : Math.Max(0,attackBuffer-dt);
         if (axis != 0 && dash == 0) face = axis;
         if (rush && cool == 0)
         {
@@ -108,7 +121,7 @@ public sealed class Run
             body.Dash(face*930, dash);
             sounds.Add("dash");
         }
-        if (attack && swing == 0)
+        if (attackBuffer > 0 && swing == 0)
         {
             // A stationary swing turns towards the closest enemy within reach.
             if (axis == 0 && dash == 0)
@@ -117,14 +130,15 @@ public sealed class Run
                 if (target != null && Math.Abs(target.X-body.X) < Blade.Reach && target.X != body.X)
                     face = Math.Sign(target.X-body.X);
             }
+            attackBuffer = 0;
+            combo = comboWindow > 0 ? combo%3+1 : 1;
+            comboWindow = .68;
             swing = .30;
             swingId++;
             sounds.Add("slash");
         }
 
-        var vy = body.Vy;
-        body.Advance(dt,axis,jump);
-        if (body.Vy > 0 && body.Vy > vy) sounds.Add("jump");
+        Move(dt,axis,jump,jumpHeld);
         var y = Height-body.Y;
         if (y > 585)
         {
@@ -138,7 +152,7 @@ public sealed class Run
         }
         foreach (var t in Traps())
             if (t.Active && Math.Abs(body.X-t.X)<t.W/2+12 && Math.Abs(y-27-t.Y)<t.H/2+24)
-                Damage();
+                Damage(sourceX:t.X);
 
         for (int i=shots.Count-1;i>=0;i--)
         {
@@ -153,7 +167,7 @@ public sealed class Run
             else if (Math.Abs(s.X-body.X)<27 && Math.Abs(s.Y-y+27)<32)
             {
                 shots.RemoveAt(i);
-                Damage();
+                Damage(sourceX:s.X);
             }
         }
 
@@ -178,12 +192,17 @@ public sealed class Run
                 else if (e.Strike(swingId))
                 {
                     sounds.Add("hit");
-                    if (IsBoss(i) && e.Hp==0) shots.Clear();
+                    impact = new(e.X,Y(i)-(IsBoss(i) ? 55 : 0));
+                    if (e.Hp==0)
+                    {
+                        sounds.Add(IsBoss(i) ? "bossKill" : "kill");
+                        if (IsBoss(i)) shots.Clear();
+                    }
                     continue;
                 }
             }
             if (e.State==EnemyState.Attack && new MeleeAttack(e.Pattern.Reach,12,52).Hits(-dx,-offset,e.Face))
-                Damage();
+                Damage(sourceX:e.X);
         }
         if (body.X>=Exit && enemies[^1].Hp==0 && health.Points>0)
         {
@@ -192,7 +211,42 @@ public sealed class Run
         }
     }
 
-    void Damage(bool fall=false)
+    void Move(double dt, int axis, bool jump, bool held)
+    {
+        bool grounded = body.Grounded;
+        if (grounded) lastGround = time;
+        braking = grounded && dash == 0 && Math.Abs(body.Vx)>90 && axis!=Math.Sign(body.Vx);
+
+        // A release trims upward momentum only once, never a damage launch.
+        if (canCutJump && !held && body.Vy>0)
+        {
+            body.Launch(body.Vy*.70);
+            canCutJump = false;
+        }
+        double vy = body.Vy;
+        body.Advance(dt,axis,jump);
+        if (body.Vy>0 && body.Vy>vy)
+        {
+            sounds.Add("jump");
+            // A buffered jump can land and launch within the same pair of motor ticks.
+            airJump = !grounded && time-lastGround>CoyoteTime && !airJump;
+            if (airJump) sounds.Add("doubleJump");
+            lastGround = double.NegativeInfinity;
+            canCutJump = true;
+            landing = 0;
+        }
+        if (body.Grounded)
+        {
+            airJump = canCutJump = false;
+            if (!grounded)
+            {
+                landing = .12;
+                sounds.Add("land");
+            }
+        }
+    }
+
+    void Damage(bool fall=false, double sourceX=0)
     {
         if ((!fall && dash>0) || !health.TryDamage(fall)) return;
         sounds.Add(fall ? "fall" : "hurt");
@@ -202,6 +256,12 @@ public sealed class Run
             sounds.Add("lose");
         }
         else if (fall) Respawn();
-        else body.Launch(300);
+        else
+        {
+            hurt = .16;
+            canCutJump = false;
+            body.Launch(300);
+            body.Dash((sourceX<body.X ? 1 : -1)*185, .065);
+        }
     }
 }
