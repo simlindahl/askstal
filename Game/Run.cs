@@ -6,38 +6,98 @@ namespace Askstal;
 // Only the motor uses height above the bottom edge.
 public sealed class Run
 {
-    const int Height = 540, Exit = 3980, Flag = 1710, MaxHp = 5;
-    static readonly int[][] Roofs =
-        [[0,430,760], [855,390,645], [1620,420,750], [2480,370,540], [3110,418,1030]];
+    const int Height = 540, Exit = 3980, MaxHp = 5, Extension = 22;
+    const double CoyoteTime = .12;
     static readonly MeleeAttack Blade = new(112, 16, 54);
     static readonly EnemyBehavior Drone = new(110, 75, 185, 225, 75, 86, .50, .24, .38);
     static Fighter Scout(int x) => new(x, 1, new AttackPattern(Drone, 98, Hover: 43));
+    static Fighter Gunner(int x) => new(x, 1, new AttackPattern(
+        new EnemyBehavior(35, 38, 35, 370, 125, 350, .57, .22, .45),
+        72, Hover: 30, ShotSpeed: 335, ShotOffsets: [0]));
     static AttackPattern Phase(double warning, double speed, double[] volleys) =>
         new(new EnemyBehavior(315, 58, speed, 460, 110, 115, warning, .24, .36),
             140, ShotSpeed: 294, ShotOffsets: volleys);
-    static Fighter[] Spawn() =>
-    [
-        Scout(445), Scout(1330), Scout(1960), Scout(2860),
-        new(3610, 6, Phase(.70, 145, []), Phase(.55, 190, [-30]), Phase(.44, 240, [-30,-90]))
-    ];
+    Fighter[] Spawn() => level switch
+    {
+        1 => [Scout(2070)],
+        2 => [Scout(440), Scout(1310), Scout(2820)],
+        3 => [Gunner(645), Scout(1200), Gunner(2310), Scout(2900), Gunner(3770)],
+        _ => [
+            Scout(445), Scout(1330), Scout(1960), Scout(2860),
+            new(3610, 6, Phase(.70, 145, []), Phase(.55, 190, [-30]), Phase(.44, 240, [-30,-90]))
+        ]
+    };
 
-    const double CoyoteTime = .12;
-    const int Extension = 22;
-    static readonly Platform[] Supports = Roofs.Select(b =>
-        new Platform(b[0]-10-Extension,b[0]+b[2]+10+Extension,Height-b[1],OneWay:true)).ToArray();
-    int assist = -1, missed = -1, lastRoof;
-    public Run() => ApplySupport();
+    readonly int level, flag;
+    readonly Platform[] roofs, supports, enemyRoofs;
+    readonly (int X, int Y)[] gearSpots;
+    readonly PlatformMotor body;
+    int assist = -1, missed = -1, lastRoof, collected;
+
+    public Run(int level = 4)
+    {
+        this.level = level;
+        // The atlas fixes the five car widths. Each route has its own gaps and jump rhythm.
+        int[] gaps = level switch
+        {
+            1 => [70, 70, 80, 75],
+            2 => [125, 155, 140, 175],
+            3 => [150, 100, 165, 90],
+            4 => [95, 120, 110, 90],
+            _ => throw new ArgumentOutOfRangeException(nameof(level))
+        };
+        (int Width, int Y)[] cars = [(760,430),(645,390),(750,420),(540,370),(1030,418)];
+        roofs = new Platform[cars.Length];
+        int x = 0;
+        for(int i=0;i<cars.Length;i++)
+        {
+            var (width,y) = cars[i];
+            int lift = level == 2 ? i switch { 1 => 40, 3 => 50, _ => 0 } : 0;
+            roofs[i] = new(x, x+width, Height-y, lift, i==1 ? 2.8 : 3.6, OneWay:true);
+            x += width + (i<gaps.Length ? gaps[i] : 0);
+        }
+        flag = (int)roofs[2].Left + 90;
+        // Feed the motor foot-point bounds, allowing 10 px for the boot at either edge.
+        var surfaces = roofs.Select(r => r with {Left=r.Left-10, Right=r.Right+10}).ToArray();
+        supports = surfaces.Select(r => r with {Left=r.Left-Extension, Right=r.Right+Extension}).ToArray();
+        body = new(new Motion(390, 3600, 4700, 1800, 710, CoyoteTime, .14, AirJumps: 1),
+            surfaces.Concat(supports).Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
+            120, Height-430, baseline:null);
+        enemies = Spawn();
+        // Respawn always recreates the same formation. Cache the car under each enemy.
+        enemyRoofs = enemies.Select(e=>roofs.Single(r=>e.Home>=r.Left && e.Home<r.Right)).ToArray();
+        ApplySupport();
+        gearSpots = level switch
+        {
+            1 => [(325,400),(800,265),(2960,205)],
+            2 => [(840,260),(1650,180),(3190,190)],
+            3 => [(830,260),(2520,255),(3540,388)],
+            _ => [(810,265),(1540,225),(3040,205)]
+        };
+    }
+
+    void CollectGears(double footY)
+    {
+        for(int i=0;i<gearSpots.Length;i++)
+        {
+            if((collected & (1<<i))!=0) continue;
+            var (x,y) = gearSpots[i];
+            if(Math.Abs(body.X-x)>29 || Math.Abs(footY-27-y)>40) continue;
+            collected |= 1<<i;
+            sounds.Add("gear");
+        }
+    }
 
     void ApplySupport()
     {
         // Reset re-enables all surfaces, so restore the current attempt's selection.
-        for(int i=0;i<Supports.Length;i++) body.SetEnabled(Supports[i], i==assist);
+        for(int i=0;i<supports.Length;i++) body.SetEnabled(supports[i], i==assist);
     }
 
     void RecordFall()
     {
         int target = lastRoof+1;
-        if(target>=Roofs.Length || body.X<Roofs[lastRoof][0]) return;
+        if(target>=roofs.Length || body.X<roofs[lastRoof].Left) return;
         if(assist==target) assist=-1; // One assisted attempt per pair of misses.
         else if(missed==target) assist=target;
         else { missed=target; return; }
@@ -46,14 +106,14 @@ public sealed class Run
 
     void TrackLanding()
     {
-        for(int i=0;i<Roofs.Length;i++)
+        for(int i=0;i<roofs.Length;i++)
         {
-            var roof=Roofs[i];
-            if(body.Y!=Height-roof[1] || body.X<roof[0]-10-Extension || body.X>roof[0]+roof[2]+10+Extension) continue;
+            var roof=roofs[i];
+            if(body.Y!=roof.HeightAt(body.Time) || body.X<supports[i].Left || body.X>supports[i].Right) continue;
             lastRoof=i;
             if(missed==i) missed=-1;
             // Keep the extension under a stationary boot until the player reaches solid metal.
-            if(assist==i && body.X>=roof[0]+10 && body.X<=roof[0]+roof[2]-10)
+            if(assist==i && body.X>=roof.Left+10 && body.X<=roof.Right-10)
             {
                 assist=-1;
                 ApplySupport();
@@ -62,13 +122,9 @@ public sealed class Run
         }
     }
 
-    readonly PlatformMotor body = new(new Motion(390, 3600, 4700, 1800, 710, CoyoteTime, .14, AirJumps: 1),
-        Roofs.Select(b => new Platform(b[0]-10,b[0]+b[2]+10, Height-b[1], OneWay:true))
-            .Concat(Supports).Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
-        120, Height-430, baseline:null);
     readonly List<Shot> shots = [];
     readonly List<string> sounds = [];
-    Fighter[] enemies = Spawn();
+    Fighter[] enemies;
     Health health = new(MaxHp, 1.65);
     string mode = "run";
     int face = 1, checkpoint, swingId;
@@ -88,7 +144,8 @@ public sealed class Run
             if (jump)
             {
                 if (mode == "won") { checkpoint = 0; assist = missed = -1; }
-                time = 0;
+                // A checkpoint continuation is still part of the same timed run.
+                if (checkpoint == 0) { time = 0; collected = 0; }
                 enemies = Spawn();
                 health = new(MaxHp, 1.65);
                 Respawn();
@@ -104,25 +161,44 @@ public sealed class Run
         var p = new {x=body.X, y=Height-body.Y, vx=body.Vx, vy=-body.Vy, face, hp=health.Points,
             combo, braking, airJump, landing, hurt, maxHp=MaxHp, dash=this.dash, cool, swing, safe=health.InvulnerableFor, grounded=body.Grounded};
         var foes = enemies.Select((e,id) => new {
-            id, kind=IsBoss(id) ? "boss" : "drone", x=e.X, y=Y(id), face=e.Face, hp=e.Hp, maxHp=e.MaxHp,
+            id, gunner=!IsBoss(id) && e.Pattern.ShotSpeed>0, kind=IsBoss(id) ? "boss" : "drone", x=e.X, y=Y(id), face=e.Face, hp=e.Hp, maxHp=e.MaxHp,
             state=e.State.ToString().ToLowerInvariant(), timer=e.Timer, phase=e.Phase, reach=e.Pattern.Reach,
             windup=e.Pattern.Movement.Windup
         }).Where(f=>f.hp>0).ToArray();
         return new {
-            mode, time, impact, camera=Math.Clamp(body.X-310,0,3180), p, foes, platforms=Roofs, assist, extension=Extension, hazards=Traps(),
+            level, mode, time, impact, camera=Math.Clamp(body.X-310,0,3180), p, foes,
+            platforms=roofs.Select(r=>new[]{r.Left, Height-r.HeightAt(body.Time), r.Right-r.Left}).ToArray(),
+            collected, gears=gearSpots.Select((g,i)=>new{x=g.X,y=g.Y,taken=(collected & (1<<i))!=0}).ToArray(),
+            assist, extension=Extension, hazards=Traps(),
             shots=shots.Select(s=>new{x=s.X,y=s.Y,vx=s.Vx,vy=s.Vy}).ToArray(),
-            exit=Exit, checkpoint, checkpointX=Flag, events=sounds.ToArray()
+            exit=Exit, checkpoint, checkpointX=flag, events=sounds.ToArray()
         };
     }
 
-    bool IsBoss(int i) => i == enemies.Length-1;
-    double Y(int i) => Roofs[i][1] - enemies[i].Elevation(time);
+    bool IsBoss(int i) => level == 4 && i == enemies.Length-1;
+    double Y(int i) => Height-enemyRoofs[i].HeightAt(body.Time)-enemies[i].Elevation(time);
     public readonly record struct Trap(string Kind, double X, double Y, double W, double H, bool Active, bool Warning);
 
     Trap[] Traps()
     {
+        if(level==1) return [];
+        if(level==2)
+        {
+            var first=time%2.8/2.8;
+            var second=(time+.95)%2.4/2.4;
+            return [
+                new("press",2150,80+303*HazardMotion.Crusher(first),98,74,true,first>=.80),
+                new("press",3660,80+301*HazardMotion.Crusher(second),98,74,true,second>=.80)
+            ];
+        }
         var a = HazardMotion.Pulse(time%2.6/2.6,.30,.23);
         var b = HazardMotion.Pulse((time+.6)%2/2,.36,.25);
+        if(level==3) return [
+            new("arc",1360,357,64,66,a.Active,a.Warning),
+            new("arc",2040,387,54,66,b.Active,b.Warning),
+            new("arc",3030,337,64,66,a.Active,a.Warning),
+            new("arc",3450,385,54,66,b.Active,b.Warning)
+        ];
         var phase = time%3/3;
         return [
             new("arc",1100,357,46,66,a.Active,a.Warning),
@@ -133,7 +209,7 @@ public sealed class Run
 
     void Respawn()
     {
-        body.Reset(checkpoint==0 ? 120 : Flag, Height-(checkpoint==0 ? 430 : 420));
+        body.Reset(checkpoint==0 ? 120 : flag, Height-(checkpoint==0 ? 430 : 420));
         lastRoof=checkpoint==0 ? 0 : 2;
         ApplySupport();
         shots.Clear();
@@ -188,7 +264,8 @@ public sealed class Run
             Damage(fall:true);
             return;
         }
-        if (checkpoint==0 && body.X>=Flag && body.Grounded)
+        CollectGears(y);
+        if (checkpoint==0 && body.X>=flag && body.Grounded)
         {
             checkpoint = 1;
             sounds.Add("checkpoint");
@@ -200,7 +277,7 @@ public sealed class Run
         for (int i=shots.Count-1;i>=0;i--)
         {
             var s = shots[i] = shots[i].Move(dt);
-            if (s.X<3110 || s.X>4140) shots.RemoveAt(i);
+            if (s.X<(level==4 ? 3110 : 0) || s.X>4140) shots.RemoveAt(i);
             else if (swing>.06 && Blade.Hits(s.X-body.X,s.Y-y+27,face))
             {
                 shots.RemoveAt(i);
@@ -247,7 +324,7 @@ public sealed class Run
             if (e.State==EnemyState.Attack && new MeleeAttack(e.Pattern.Reach,12,52).Hits(-dx,-offset,e.Face))
                 Damage(sourceX:e.X);
         }
-        if (body.X>=Exit && enemies[^1].Hp==0 && health.Points>0)
+        if (body.X>=Exit && (level!=4 || enemies[^1].Hp==0) && health.Points>0)
         {
             mode = "won";
             sounds.Add("win");

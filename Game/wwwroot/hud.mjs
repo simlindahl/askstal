@@ -28,13 +28,11 @@ export function hud(c,s,flag) {
     c.fillStyle='#56fff2';c.fillRect(315,30,330*Math.min(1,s.p.x/s.exit),6);
     c.fillStyle='#ffcb33';c.fillRect(315+330*s.checkpointX/s.exit,23,5,20);
     c.fillRect(643,23,5,20);
-    if(flag>s.time || !boss){
+    if(flag>s.time || (!boss && s.level===4)){
       c.textAlign='center';c.font='900 18px Arial';
       c.fillStyle='#10182b';c.fillRect(350,58,260,34);
-      c.fillStyle='#ffbf13';c.fillText(boss?'KONTROLLPUNKT!':'TILL LOKET  →',480,81);
+      c.fillStyle='#ffbf13';c.fillText(flag>s.time?'KONTROLLPUNKT!':'TILL LOKET  →',480,81);
     }
   }
   c.restore();
 }
-
-

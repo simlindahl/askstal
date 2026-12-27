@@ -1,6 +1,6 @@
 # Åskstål · Stormexpressen
 
-Ta dig fram längs tåget och besegra Järnjätten. Passera sedan porten vid loket. En kontrollpunkt på tredje vagnen gör att du kan fortsätta därifrån efter ett misslyckat försök.
+Spela [Åskstål](https://simlindahl.github.io/askstal/). Klara fyra banor på Stormexpressen och samla tolv kugghjul. På kartan ser du ditt personbästa per bana. Tider och kugghjul sparas lokalt i webbläsaren. [Plan och rekordregler](PLAN.md).
 
 | Handling | Tangentbord | Xbox |
 | --- | --- | --- |
@@ -9,6 +9,9 @@ Ta dig fram längs tåget och besegra Järnjätten. Passera sedan porten vid lok
 | Slå, avvärj projektiler | X | X |
 | Rusa genom faror | Shift | B |
 | Pausa | Esc | Menu |
+| Karta i menyer | V | Y |
+| Nästa efter målgång | X eller högerpil | X |
+| Från start vid paus eller förlust | R | View |
 
 Pekknappar visas på pekskärmar. Gula segment visar liv, turkos stapel visar när nästa rusning är redo. Ett slag mot en projektil laddar rusningen direkt.
 

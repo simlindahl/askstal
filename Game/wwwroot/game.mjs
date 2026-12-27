@@ -1,3 +1,5 @@
+import {clock,finish,readProgress,stages} from './records.mjs';
+import {createMap} from './map.mjs';
 import {createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
 import {createScore} from './score.mjs';
 import {draw} from './scene.mjs';
@@ -6,6 +8,8 @@ import {createLoop} from './runtime/loop.mjs';
 import {createEffects} from './runtime/effects.mjs';
 
 const cues={
+  gear:[['sine',1150,2100,.11,.13]],
+  record:[['triangle',540,1840,.39,.2]],
   land:[['noise',500,90,.085,.12]],
   doubleJump:[['noise',650,2800,.16,.14]],
   kill:[['noise',2600,140,.22,.28]],
@@ -67,7 +71,7 @@ export async function start(sim) {
   const go=root.querySelector('#go'), air=root.querySelector('#air');
   const step=(...args)=>sim.invokeMethod('Step',...args);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const feedback=createFeedback(reduced);
+  let feedback=createFeedback(reduced);
   let frame=step(0,0,false,false,false,false,false), flag=0, events=[], requestPause=false;
   const effects=createEffects(cues);
   const sound=root.querySelector('#sound');
@@ -95,21 +99,82 @@ export async function start(sim) {
     else unlockAudio();
   });
   root.addEventListener('pointerdown',unlockAudio);
+  const progress=readProgress();
+  const el=id=>root.querySelector('#'+id);
+  const routes=el('routes'),again=el('again'),next=el('next'),result=el('result');
+  const track=el('track'),timer=track.querySelector('b'),gears=track.querySelectorAll('em');
+  let level=progress.unlocked,ticks=0,split=null,verdict,wonAt=0,previous,current;
+  const elapsed=()=>Math.round(ticks*100/simulationHz);
+  const stageName=()=> '1–'+level+'  /  '+stages[level-1].toUpperCase();
+  const map=createMap(root,begin,()=>show('title'));
+  function openMap(){
+    if(root.dataset.mode==='run')return;
+    show('map');map.show(progress,level);
+  }
+  routes.onclick=openMap;
+  again.onclick=()=>begin(level);
+  next.onclick=()=>level===4?openMap():begin(level+1);
+  function paintTime(){
+    timer.textContent=clock(elapsed());
+    for(let i=0;i<3;i++)gears[i].classList.toggle('found',!!(frame.collected&(1<<i)));
+    el('intro').classList.toggle('active',ticks<simulationHz*2.15);
+    el('split').classList.toggle('active',split!=null && elapsed()-split<165 && el('split').textContent!=='');
+  }
+  function begin(n){
+    if(n>progress.unlocked||n<1)return;
+    level=n;ticks=0;split=null;flag=0;requestPause=false;arena=false;
+    frame=sim.invokeMethod('StartLevel',level);
+    feedback=createFeedback(reduced);
+    feedback.update(frame,0);
+    previous=null;current={...frame,...feedback.view()};
+    events=['checkpoint'];
+    const best=progress.best[level-1];
+    track.querySelector('span').textContent=best?'★ '+clock(best):'1–'+level;
+    el('split').textContent='';
+    el('intro').textContent=stageName();
+    const tip=document.createElement('span');
+    tip.textContent=['Strömmen är borta! Rädda tåget.','Rusa över taken!','Slå tillbaka skotten!','Stoppa Järnjätten!'][level-1];
+    el('intro').append(tip);
+    paintTime();show('run');
+  }
   function show(mode) {
     if(mode===root.dataset.mode)return;
     root.dataset.mode=mode;
+    if(mode!=='map')map.hide();
     if(mode==='lost'||mode==='won')music.reset();
     syncMusic();
     const run=mode==='run';
     (run?go:air).removeAttribute('data-action');
     (run?air:go).dataset.action='jump';
-    if(!run) {
-      const [chapter,title,mission,action]=panels[mode];
-      root.querySelector('#chapter').textContent=chapter;
-      root.querySelector('h1').textContent=title;
-      root.querySelector('#mission').textContent=mission;
-      go.querySelector('span').textContent=action;
+    result.hidden=mode!=='won';again.hidden=mode!=='pause'&&mode!=='lost';
+    next.hidden=mode!=='won';routes.hidden=run||mode==='map';
+    if(run||mode==='map')return;
+    let [chapter,title,mission,action]=panels[mode];
+    if(mode==='title'){
+      const pb=progress.best[level-1];
+      mission=stageName()+(pb?'   ★ '+clock(pb):'');
+    }else{
+      chapter=stageName();
+      if(mode==='pause')mission='Y / V  Karta    ·    R  Från start    ·    A  Fortsätt';
+      if(mode==='lost' && frame.checkpoint)action='FORTSÄTT';
+      if(mode==='won'){
+        next.textContent=level===4?'KAPITELKARTA':'NÄSTA ▶';
+        const {previous:old,record,saved}=verdict;
+        title=record?(old?'NYTT REKORD!':'FÖRSTA REKORDET!'):'BANAN KLAR!';
+        mission=old?(record?clock(old-elapsed())+' snabbare!':old===elapsed()?'Lika med rekordet!':clock(elapsed()-old)+' från rekordet'):'Din första tid på banan!';
+        if(level===4)mission='Tåget är räddat!  '+mission;
+        if(!saved)mission+='  Sparat bara här tills du stänger.';
+        const values=result.querySelectorAll('b');
+        values[0].textContent=clock(elapsed());
+        values[1].textContent=clock(progress.best[level-1]);
+        values[2].textContent=[1,2,4].map(bit=>frame.collected&bit?'✹':'○').join('');
+        action='SLÅ REKORDET';
+      }
     }
+    el('chapter').textContent=chapter;
+    el('heading').textContent=title;
+    el('mission').textContent=mission;
+    go.querySelector('span').textContent=action;
   }
   function suspend(){
     if(root.dataset.mode==='run')requestPause=true;
@@ -123,10 +188,12 @@ export async function start(sim) {
     jump:{keys:['Space','ArrowUp','KeyW','Enter'],buttons:[0]},
     dash:{keys:['ShiftLeft','ShiftRight','KeyZ'],buttons:[1]},
     attack:{keys:['KeyX'],buttons:[2]},
+    map:{keys:['KeyV'],buttons:[3]},
+    restart:{keys:['KeyR'],buttons:[8]},
     pause:{keys:['Escape','KeyP'],buttons:[9]}
   }});
   show('title');
-  let previous, current;
+
   createLoop({
     hz:simulationHz,
     update(){
@@ -136,10 +203,21 @@ export async function start(sim) {
       const pressed=tick.actions;
       const jump=pressed.has('jump');
       if(pressed.size)effects.unlock();
-      if(mode==='title'){
-        if(jump){show('run');events.push('checkpoint')}
+      if(mode==='map'){
+        if(pressed.has('pause')||pressed.has('dash')||pressed.has('map'))show('title');
+        else if(jump)map.confirm();
+        else if(pressed.has('left')||pressed.has('right'))map.move(pressed.has('left')?-1:1);
         return;
       }
+      if(mode!=='run'&&pressed.has('map')){openMap();return}
+      if(mode==='title'||mode==='won'){
+        if(jump)begin(level);
+        else if(mode==='won'&&(pressed.has('right')||pressed.has('attack')))next.click();
+        return;
+      }
+      if((mode==='lost'||mode==='pause')&&pressed.has('restart')){begin(level);return}
+      if(mode==='lost'&&!jump)return;
+      if(mode==='lost'&&!frame.checkpoint){begin(level);return}
       const pause=requestPause || pressed.has('pause') || (mode==='pause'&&jump);
       requestPause=false;
       frame=step(tick.dt,Number(held.has('right'))-Number(held.has('left')),jump&&mode!=='pause',
@@ -148,7 +226,18 @@ export async function start(sim) {
       previous=current;
       current={...frame,...feedback.view()};
       if(!reduced.matches && frame.events.length)rumble(frame.events);
-      if(mode==='lost'||mode==='won')flag=0;
+      if((mode==='run'||mode==='pause')&&frame.mode!=='pause')ticks++;
+      if(frame.events.includes('checkpoint')){
+        split=elapsed();
+        const target=progress.splits[level-1];
+        if(target)el('split').textContent=(split<=target?'−':'+')+clock(Math.abs(split-target));
+      }
+      if(frame.mode==='won'){
+        wonAt=performance.now();
+        verdict=finish(progress,level,elapsed(),frame.collected,split);
+        if(verdict.record)events.push('record');
+      }
+      paintTime();
       if(frame.events.includes('checkpoint'))flag=frame.time+1.4;
       const nextArena=inArena(frame);
       const changed=arena!==nextArena;
@@ -158,10 +247,10 @@ export async function start(sim) {
       events.push(...frame.events);
     },
     render(alpha){
-      const title=root.dataset.mode==='title';
+      const title=['title','map'].includes(root.dataset.mode);
       if(title)return; // The full-bleed title illustration is a CSS layer.
       const view=current?interpolate(previous,current,alpha):frame;
-      const state={...view,mode:root.dataset.mode,events};
+      const state={...view,mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
       if(stage)stage.paint(state,target=>hud(target,frame,flag));
       else{
         c.save();draw(c,state);c.restore();
@@ -172,4 +261,3 @@ export async function start(sim) {
     }
   }).start();
 }
-

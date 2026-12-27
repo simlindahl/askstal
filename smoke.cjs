@@ -44,6 +44,12 @@ async function test(browser, {name, ...options}) {
     await page.goto(url);
     await mode('title');
     await shot('title');
+    await page.locator('#routes').click();
+    await mode('map');
+    assert.equal(await page.locator('.route-stops button:disabled').count(),3);
+    await shot('map');
+    await page.locator('#map-back').click();
+    await mode('title');
     await jump();
     await mode('run');
     await musicPlaying();
@@ -129,6 +135,7 @@ async function test(browser, {name, ...options}) {
 
 (async () => {
   await import("./Tests/feedback.mjs");
+  await import("./Tests/records.mjs");
   if (output) await fs.mkdir(output, {recursive:true});
   const browser = await chromium.launch({executablePath:process.env.CHROME_BIN || undefined});
   try {

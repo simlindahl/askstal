@@ -33,12 +33,71 @@ function line(c,color,w,...p){
 function glow(c,x,y,r,color){
   c.tile('halo',x-r,y-r,2*r,2*r,color);
 }
-function storm(c,t,v,scene,sweep){
+// The route runs from dawn, through a wind tunnel and a live power line,
+// to the storm front at the engine. Keep all scenery behind the play plane.
+const weather = [
+  null,
+  {wash:'#ff57501c',rim:'#ffbb60',speed:150,rain:24},
+  {wash:'#055aa32d',rim:'#42eaff',speed:355,rain:55},
+  {wash:'#14115548',rim:'#b693ff',speed:196,rain:70},
+  {wash:'#34001c48',rim:'#ff296f',speed:225,rain:86}
+];
+function skyline(c,t,v,sweep,level){
+  if(level===1){
+    const x=645-sweep*.035;
+    glow(c,x,143,170,'#ff8159ab');
+    c.save();c.globalAlpha=.52;
+    dot(c,'#ffae54',x,143,54);
+    for(let i=0;i<5;i++){
+      const r=53-i*6;
+      box(c,'#6e255e',x-r,146+i*10,r*2,1+i);
+    }
+    c.restore();
+  }else if(level===2){
+    // Express line neon, kept above the playable area.
+    for(let x=352-mod(v*.56,765);x<1020;x+=765){
+      line(c,ink,6,x,205,x,134);
+      poly(c,'#100d37eb',[x-54,133,x+60,133,x+51,175,x-62,175],3);
+      glow(c,x,154,83,'#1affff65');
+      for(let j=-1;j<=1;j++){
+        const a=x+j*27;
+        line(c,'#058fc1',11,a-7,144,a+7,155,a-7,166);
+        line(c,ice,6,a-7,144,a+7,155,a-7,166);
+      }
+    }
+    // Pairs of long vapour trails on the express line.
+    for(let j=0;j<7;j++){
+      const x=mod(v*(-.6-j*.05)+noise(j+12)*1220,1220)-226,y=112+noise(j)*192;
+      line(c,'#62edff66',1.7,x,y,x+154,y-11);
+      line(c,'#c7ffff80',1,x+51,y-7,x+207,y-18);
+    }
+  }else if(level===3){
+    for(let x=360-mod(v*.29,690);x<1150;x+=690){
+      for(const d of [-1,1]){
+        const a=x+d*49;
+        poly(c,'#190e41ef',[a-17,260,a-3,124,a+3,124,a+17,260],2);
+        for(let i=0;i<4;i++)line(c,'#936cff',3,a-10,149+i*9,a+10,149+i*9);
+        dot(c,ice,a,121,5);glow(c,a,121,21,'#00edffad');
+      }
+      const y=123+sin(Math.floor(t*8))*9;
+      line(c,'#d748ff88',7,x-49,121,x-13,y-12,x-18,y+4,x+17,y,x+49,121);
+      line(c,'#afffff',1.5,x-49,121,x-13,y-12,x-18,y+4,x+17,y,x+49,121);
+    }
+  }else{
+    glow(c,740,196,325,'#ff064339');
+    for(let i=0;i<13;i++){
+      const x=mod(noise(i)*1000-v*.38,1000),y=mod(354*noise(i+90)-t*79,354)+64;
+      line(c,'#ff726dce',1.6,x,y,x+8,y+5);
+    }
+  }
+}
+function storm(c,t,v,scene,sweep,level){
   // The skyline pans with the player. The viaduct pillars pass at train speed.
-  c.tile('sky',-sweep*.08,-89,1220,686);
-  box(c,'#12062a35',0,0,960,540);
+  c.tile('sky',-Math.min(sweep*.08,259),-89,1220,686);
+  box(c,weather[level].wash,0,0,960,540);
+  skyline(c,t,v,sweep,level);
   const a=mod(t,5.4),seed=Math.floor(t/5.4);
-  if(a<2.1){
+  if(level!==1 && a<2.1){
     const x=365+noise(seed)*450;
     c.save();c.globalAlpha=(1-a/2.1)**2;
     glow(c,x,122,205,'#e48cff99');
@@ -63,7 +122,7 @@ function storm(c,t,v,scene,sweep){
     }
     c.restore();
   }
-  if(a<1.6 && !reduced?.matches)glow(c,365+noise(seed)*450,170,345,'#b177ff'+Math.round(75*(1-a/1.6)**2).toString(16).padStart(2,'0'));
+  if(level!==1 && a<1.6 && !reduced?.matches)glow(c,365+noise(seed)*450,170,345,'#b177ff'+Math.round(75*(1-a/1.6)**2).toString(16).padStart(2,'0'));
   // Fast foreground streaks and a rain-slick track.
   for(let i=0;i<17;i++){
     const x=mod(noise(404+i)*1150-v*(.7+noise(i)*.45),1150)-160;
@@ -78,7 +137,7 @@ function storm(c,t,v,scene,sweep){
     }
     line(c,ink,4,x-26,206,x+28,206);
     line(c,ink,2,x-760,206,x-380,257,x,206);
-    glow(c,x,187,17,'#ff146bc0');dot(c,'#ff276e',x,187,3);
+    glow(c,x,187,17,weather[level].rim+'a0');dot(c,weather[level].rim,x,187,3);
   }
   box(c,ink,0,486,960,54);
   for(let i=-mod(v*1.1,216);i<960;i+=216)c.tile('rail',i,496,217,44,'#c598ca');
@@ -102,24 +161,24 @@ function support(c,x,y,side,width,t){
   line(c,ice,3,5,-12+a,width/2,-6+a,width-5,-12+a);
   c.restore();
 }
-function car(c,x,y,w,t,i,camera){
+function car(c,x,y,w,t,i,camera,gap,rim){
   const left=camera-x-16, right=camera-x+960+16;
   c.save();c.translate(x,y);
-  const axle=480-y, base=axle+8, violet='#373053', shadow='#100c23';
+  const axle=480-y, base=axle+8;
   for(const a of [64,115,w-115,w-64]){
     if(a+32<left || a-32>right)continue;
     c.save();c.translate(a,axle);c.rotate(t*14);
     c.tile('wheel',-34,-34);c.restore();
   }
 
-  if(i<4){
-    line(c,ink,10,w-5,base-13,w+28,base-12,w+54,base-7,w+90,base-13,w+([95,120,110,90][i]),base-13);
-    line(c,blue,1.4,w,base-16,w+28,base-15,w+54,base-10,w+90,base-16,w+([95,120,110,90][i]),base-16);
+  if(gap>0){
+    line(c,ink,10,w-5,base-13,w+gap*.28,base-12,w+gap*.54,base-7,w+gap,base-13);
+    line(c,blue,1.4,w,base-16,w+gap*.28,base-15,w+gap*.54,base-10,w+gap,base-16);
   }
-  c.tile('car'+i,0,0);
+  c.tile('car'+i,0,0,w,base);
   // A separate dark undercarriage, violet rim and rain spray.
   box(c,ink,8,base-3,w-16,6);
-  line(c,'#cb73f6',1,12,base-3,w-13,base-3);
+  line(c,rim,1,12,base-3,w-13,base-3);
   for(const x of [68,w-66]){
     if(x<left || x-110>right)continue;
     for(let k=0;k<14;k++){
@@ -151,11 +210,14 @@ function robot(c,p,t,motion={}){
   c.save();c.translate(p.x,p.y);c.scale(p.face,1);
   const air=!p.grounded&&!done, rush=p.dash>0&&!done;
   const run=air||done?0:motion.run??0;
+  const victory=won?motion.victory:0;
+  const spring=sin(PI*victory);
+  const takeOff=air?motion.takeOff:0;
   const stride=mod(motion.distance??0,124);
   const step=cos(tau*(stride+5)/124),idle=sin(t*3);
   const slash=p.swing>0&&!done, swing=slash?1-p.swing/.30:0;
   const combo=p.combo || 1, thrust=combo===3, pull=sin(PI*swing);
-  const recoil=done?0:hurt, crouch=lost?10:landing*7;
+  const recoil=done?0:hurt, crouch=lost?10:landing*7+takeOff*4;
   const liftOff=air?Math.max(-1,Math.min(1,-p.vy/620)):0;
   const shadow='#a83c0b', amber='#ed8109', cyan='#00efff';
   const gold='#ffbc0d', ink='#10071d', sun='#fff3ac', steel='#37334f';
@@ -174,6 +236,19 @@ function robot(c,p,t,motion={}){
   }
   if(!done && p.safe>0 && !reduced?.matches && sin(t*21)<0)c.globalAlpha*=.68;
   if(!air){c.fillStyle='#061425ad';c.beginPath();c.ellipse(0,0,24,4,0,0,tau);c.fill();}
+  if(won && spring>0){
+    for(let j=0;j<9;j++){
+      const a=PI*(1.08+.105*j),r=48+34*victory;
+      line(c,j%2?gold:white,2.4,r*cos(a),-27+r*sin(a),(r+16*spring)*cos(a),-27+(r+16*spring)*sin(a));
+    }
+    c.translate(0,-spring*28);
+  }
+  if(!air && p.braking && !reduced?.matches){
+    for(let i=0;i<6;i++){
+      const u=mod(t*4+i*.31,1),x=11-u*50*Math.sign(p.vx)*p.face;
+      line(c,i%2?gold:ice,1.7,x,-2,x-6*Math.sign(p.vx)*p.face,-2-14*u);
+    }
+  }
   if(rush){
     for(let i=0;i<6;i++)poly(c,'#66ffefa0',[-9,-9-i*6,-147+33*sin(t*49+i),-10-i*6,-12,-14-i*6]);
   }
@@ -187,8 +262,8 @@ function robot(c,p,t,motion={}){
     const footX=phase<38?19-phase:swingX;
     const footY=-8*sin(PI*recovery)**2*(1+.65*cos(PI*recovery));
     const rest=d*(9+crouch*.42);
-    const x=rush?d*10-8:air?d*19:rest+(footX-rest)*run;
-    const y=rush?-4:air?(d>0?-7-4*liftOff:2+3*liftOff):footY*run;
+    const x=rush?d*10-8:air?d*(19-7*takeOff):rest+(footX-rest)*run;
+    const y=rush?-4:air?(d>0?-7-4*liftOff:2+3*liftOff)+4*takeOff:footY*run-(d<0?spring*10:0);
     // Two 13 px segments. Blend back to the authored poses at rest and in the air.
     const hip=-18+crouch, dy=y-6-hip, length=Math.hypot(x,dy);
     const arc=Math.sqrt(Math.max(0,169-length*length/4))/Math.max(length,1);
@@ -218,18 +293,19 @@ function robot(c,p,t,motion={}){
   }
   const lean=(lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0))
     +pull*(thrust?.18:.08)-recoil*.35;
-  const bounce=air||done?0:idle*(1-run)+run*(2.15*cos(tau*(stride-17)/62)-1.5);
+  const bounce=air||done?0:1.65*idle*(1-run)+run*(2.15*cos(tau*(stride-17)/62)-1.5);
   // Rotate from the pelvis: the scarf, shoulders and head follow the hips.
   c.translate(rush?6:-recoil*4,-16+crouch+bounce+(rush?5:0));
-  c.rotate(lean);c.scale(1+landing*.07,1-landing*.08+.055*liftOff);
+  c.rotate(lean);c.scale(1+landing*.07,1-landing*.08+.055*liftOff-.10*takeOff);
   c.translate(0,16);
   // The split tails lag behind the knot. The gust travels from collar to tip.
   const flutter=mode==='title'?t*6:(motion.flutter??t*6);
   const lift=air?liftOff*11:rush?-5:lost?19:3-6*run;
+  const gust=reduced?.matches?0:sin(t*3.3)*sin(t*1.1)*4+spring*8+motion.scarf;
   c.save();c.translate(-8,-33);c.rotate(-lean*.8);
   c.scale(.86+.14*run+(rush?.19:0),1);
   const wave=sin(flutter)*3,fold=sin(flutter-1.1)*4+lift*.5;
-  const tip=sin(flutter-2.2)*5+lift;
+  const tip=sin(flutter-2.2)*5+lift+gust;
   plate(berry,0,-2,-18,wave-2,-38,fold-7,-50,tip-6,-64,tip-2,-55,tip-1,-58,tip+3,-41,fold-1,-33,fold+4,-13,wave+4,0,4);
   plate(pink,0,-3,-18,wave-6,-35,fold-3,-54,tip-10,-65,tip-14,-83,tip-14,-74,tip-10,-78,tip-8,-67,tip-6,-75,tip-3,-57,tip-4,-46,tip,-29,fold+4,-15,wave+3,0,4);
   poly(c,berry,[-62,tip-11,-52,tip-9,-35,fold-2,-22,wave,-42,fold-2]);
@@ -250,7 +326,7 @@ function robot(c,p,t,motion={}){
   line(c,sun,1.3,-9,-20,-4,-19);
   box(c,ink,-1,-16,9,3);
   const arm=slash?-5*pull:-step*run*10;
-  const wristX=-25+arm,wristY=slash?-25+pull*3:-18-arm*.35;
+  const wristX=-25+arm,wristY=won?-24-20*spring:slash?-25+pull*3:-18-arm*.35;
   pen(8,-9,-26,-20+arm,-25,wristX,wristY);
   line(c,'#766087',2,-10,-27,-20+arm,-26,wristX,wristY-1);
   dot(c,amber,-12,-26,5,2);
@@ -281,9 +357,13 @@ function robot(c,p,t,motion={}){
   dot(c,amber,-13,-43,7,2.4);dot(c,sun,-13,-43,5.3);
   dot(c,ink,-13,-43,4.7);dot(c,cyan,-13,-43,3.3);
   dot(c,'#058aa7',-12,-42,2.1);
-  if(lost||recoil>.55||mod(t,3.8)>3.67){
+  if(won){
+    for(const x of [1,11])line(c,cyan,2,x,-39,x+2,-42,x+4,-39);
+  }else if(lost||recoil>.55||mod(t,3.8)>3.67){
     for(const x of [1,11])line(c,lost?red:cyan,2,x,-40,x+3,-39);
   }else{
+    const gaze=air||slash||rush?0:(1-run)*1.6*sin(t*1.7);
+    c.translate(gaze,air?liftOff*-1.1:0);
     poly(c,cyan,[1,-44,5,-40,4,-37,1,-37,0,-39]);
     poly(c,cyan,[11,-40,15,-44,14,-38,12,-37]);
     flash(2,-42,3,-40);
@@ -293,7 +373,7 @@ function robot(c,p,t,motion={}){
     // Downstroke, rising cut, then a short piston thrust.
     const side=combo===2?-1:1;
     const cut=side*(-.48+.65*(1-(1-swing)**4));
-    const angle=won?-1.03:thrust?-.04:air?cut:Math.min(.15,cut);
+    const angle=won?-.25-.78*victory-.25*spring:thrust?-.04:air?cut:Math.min(.15,cut);
     c.save();c.translate(6,-26);c.rotate(angle-lean);
     const extension=thrust?.73+.27*pull:1;
     c.scale((rush?.84:1-run*.09)*extension,side);
@@ -336,11 +416,15 @@ function robot(c,p,t,motion={}){
   c.restore();
 }
 
-function enemy(c,f,t){
+function enemy(c,f,t,recoil){
   const pitch='#09051c',rim='#ff91e7',hot='#ff0f58',lilac='#ac88ee';
   const boss=f.kind==='boss', charge=f.state==='windup', attack=f.state==='attack';
   const color=charge?gold:attack?white:hot,dy=boss?-55:0;
   c.save();c.translate(f.x,f.y);c.scale(f.face,1);
+  if(recoil>0){
+    c.translate(boss?-3*recoil:-8*recoil,0);
+    c.rotate((boss?-.05:-.16)*recoil);
+  }
   if(charge || attack){
     const w=f.reach;
     box(c,attack?'#ff3e5466':'#ffc22f45',0,dy-29,w,57);
@@ -457,6 +541,11 @@ function enemy(c,f,t){
     line(c,white,1,1,-22,4,-10);
     line(c,hot,1.5,-14,2,-3,16,1,22,14,6);
     for(let i=0;i<3;i++)line(c,pitch,1,-8+i*2,-8-i*3,-5+i*2,-8-i*3);
+    if(f.gunner){
+      poly(c,pitch,[3,6,26,6,26,15,12,15,5,13],2);
+      line(c,charge?gold:ice,3,14,9,24,9);
+      line(c,lilac,2,26,6,26,15);
+    }
     const lens=f.state==='patrol'?sin(t*4+(f.id??0))*2:3;
     dot(c,'#7c0032',lens,0,10,2);
     dot(c,color,lens,0,8+wind);
@@ -509,16 +598,76 @@ function markers(c,s,t){
   poly(c,color,[x,310,x-71,315+5*sin(t*9),x-52,331,x-76,349,x,341],3);
   line(c,ink,4,x-38,326,x-31,332,x-18,319);
   const a=s.exit,signal=s.foes.some(f=>f.kind==='boss')?red:ice;
+  const locked=signal===red;
   box(c,ink,a-48,252,95,166);box(c,steel,a-39,263,78,155);
-  box(c,ink,a-33,287,66,131);
+  box(c,locked?ink:'#00dbff32',a-33,287,66,131);
+  if(!locked){
+    glow(c,a,350,68,'#44fff84a');
+    for(let i=0;i<5;i++)box(c,i%2?ice:white,a-28+13*i,405,8,7);
+    line(c,ice,2,a-33,418,a-33,287,a+33,287,a+33,418);
+  }
   for(let i=0;i<3;i++)line(c,signal,6,a-19+15*i,331,a-6+15*i,344,a-19+15*i,357);
   box(c,signal,a-28,270,56,7);
+}
+const cog=[];
+for(let i=0;i<8;i++){
+  for(const [phase,radius] of [[-.25,11],[-.18,16],[.18,16],[.25,11]]){
+    const a=tau*(i+phase)/8;
+    cog.push(radius*cos(a),radius*sin(a));
+  }
+}
+function gear(c,x,y,t){
+  c.save();
+  c.translate(x,y+3*sin(t*4+x));
+  glow(c,0,0,40,'#ffb20a8a');
+  c.rotate(t*1.35);
+  poly(c,gold,cog,2.4);
+  dot(c,sun,0,0,10);
+  dot(c,ink,0,0,7);
+  dot(c,'#ee8111',0,0,4);
+  dot(c,white,-2,-2,2);
+  c.restore();
+  const sparkle=Math.max(0,cos(t*3+x))**6;
+  if(sparkle>.05){
+    line(c,white,2,x+10,y-11-7*sparkle,x+10,y-11+7*sparkle);
+    line(c,white,2,x+10-5*sparkle,y-11,x+10+5*sparkle,y-11);
+  }
+}
+
+// Letter strokes are shared between the Pixi vector batch and Canvas.
+const lettering={
+  K:[[0,0,0,14],[8,0,0,7,8,14]], L:[[0,0,0,14,8,14]],
+  A:[[0,14,3,0,6,0,9,14],[2,9,7,9]], N:[[0,14,0,0,8,14,8,0]],
+  G:[[8,3,7,0,2,0,0,3,0,12,2,14,8,13,8,8,5,8]],
+  Z:[[0,0,9,0,0,14,9,14]], P:[[0,14,0,0,7,0,9,3,7,7,0,7]],
+  B:[[0,14,0,0,6,0,8,2,8,5,5,7,8,9,8,12,6,14,0,14],[0,7,5,7]],
+  O:[[0,3,2,0,6,0,8,3,8,11,6,14,2,14,0,11,0,3]],
+  M:[[0,14,0,0,4,8,8,0,8,14]], '!':[[4,0,4,9],[4,13,4,14]]
+};
+function caption(c,label,t,camera){
+  const u=(t-label.born)/.44;
+  if(u>=1 || u<0)return;
+  const {word,x,y,color}=label,w=word.length*13/2;
+  c.save();
+  c.globalAlpha=Math.min(1,(1-u)*5);
+  c.translate(Math.max(camera+92,Math.min(camera+868,x)),Math.max(147,y-87-u*21));
+  const size=1.18+Math.max(0,1-u*5)*.24;
+  c.scale(size,size);
+  c.rotate(-.11);
+  c.transform(1,0,-.17,1,0,0);
+  poly(c,ink,[-w-9,-9,-w+1,-9,-w-3,-20,-7,-13,1,-22,5,-12,w+14,-17,w+5,-1,w+12,9,w-9,11,w-11,19,4,12,-14,22,-9,12,-w-15,15,-w-3,3]);
+  c.translate(-w,-7);
+  for(const letter of word){
+    for(const stroke of lettering[letter])line(c,color,3.8,...stroke);
+    c.translate(13,0);
+  }
+  c.restore();
 }
 function burst(c,fx,t,slow){
   const u=(t-fx.born)/fx.life;
   const {kind,x,y}=fx,boss=kind==='bossKill',debris=boss||kind==='kill';
   const splash=kind==='land'||kind==='jump';
-  const size=slow ? .5:boss?2.1:1;
+  const size=slow ? .5:boss?2.1:kind==='gear'?.54:kind==='land'?fx.force:1;
   c.save();
   c.translate(x,y);
   c.scale(size,size);
@@ -556,9 +705,20 @@ function burst(c,fx,t,slow){
 }
 function feedback(c,s,scene,slow){
   const {p,time:t,events=[]}=s;
-  if(t<scene.last || events.includes('fall') || scene.mode==='title'&&s.mode!=='title'){
+  if(t<scene.last || scene.level!==s.level || events.includes('fall') || scene.mode==='title'&&s.mode!=='title'){
+    scene.level=s.level;
+    scene.hitId=scene.caption=scene.jumped=undefined;
+    scene.impactForce=1;
+    scene.speedY=scene.scarf=0;
     scene.fx=[];scene.trail=[];scene.parry=-1;scene.shake=-1;
   }
+  const dt=Math.max(0,Math.min(.1,t-scene.last));
+  const strength=Math.min(1.35,.55+Math.max(0,scene.speedY??0)/1100);
+  if(events.includes('land'))scene.impactForce=strength;
+  if(events.includes('jump')||events.includes('doubleJump'))scene.jumped=t;
+  scene.speedY=p.vy;
+  const scarfTarget=p.braking?-8:Math.max(-8,Math.min(8,-p.vy/95));
+  scene.scarf=(scene.scarf??0)+(scarfTarget-(scene.scarf??0))*(1-Math.exp(-dt*11));
   scene.mode=s.mode;
   scene.last=t;
   scene.trail??=[];
@@ -569,17 +729,26 @@ function feedback(c,s,scene,slow){
   for(const kind of events){
     const debris=kind==='kill'||kind==='bossKill';
     if(kind==='hit' && (events.includes('kill')||events.includes('bossKill')))continue;
-    if(!debris && !['hit','hurt','jump','parry','checkpoint','dash','land'].includes(kind))continue;
+    if(!debris && !['hit','hurt','jump','parry','checkpoint','dash','land','gear'].includes(kind))continue;
     const contact=debris || kind==='hit';
-    const x=contact && s.impact?s.impact.x:p.x+(kind==='parry'?p.face*54:0);
-    const y=contact && s.impact?s.impact.y:p.y-(['jump','land'].includes(kind)?0:28);
+    const pickup=kind==='gear' && s.gears?.find(g=>g.taken && Math.abs(g.x-p.x)<60 && Math.abs(g.y-p.y+27)<60);
+    const x=pickup?pickup.x:contact && s.impact?s.impact.x:p.x+(kind==='parry'?p.face*54:0);
+    const y=pickup?pickup.y:contact && s.impact?s.impact.y:p.y-(['jump','land'].includes(kind)?0:28);
     if(kind==='parry')scene.parry=t;
+    if(kind==='hit' && s.impact && !slow){
+      const target=s.foes.find(f=>Math.abs(f.x-x)<12);
+      if(target){scene.hitId=target.id;scene.hitTime=t;}
+    }
+    if(!slow && (contact || kind==='parry')){
+      scene.caption={x,y,born:t,word:debris?'BOOM!':kind==='parry'?'KLANG!':'ZAP!',
+        color:debris?gold:kind==='parry'?ice:white};
+    }
     if(kind==='bossKill' || kind==='hurt'){
       scene.shake=t;
       scene.strength=kind==='bossKill'?2:1;
     }
-    scene.fx.push({x,y,kind,born:t,life:debris ? .66:.29,
-      color:kind==='hurt'?red:contact?gold:kind==='land'?'#9aeaff':ice});
+    scene.fx.push({x,y,kind,born:t,force:strength,life:debris ? .66:.29,
+      color:kind==='hurt'?red:contact||kind==='gear'?gold:kind==='land'?'#9aeaff':ice});
   }
   scene.fx=scene.fx.filter(f=>t-f.born<f.life);
   const age=t-scene.shake;
@@ -588,7 +757,9 @@ function feedback(c,s,scene,slow){
     c.translate(480+d*cos(age*58),270+d*sin(age*65));
     c.scale(1+d/260,1+d/260);c.translate(-480,-270);
   }
-  return {mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:(p.landing||0)/.12,
+  return {mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,(p.landing||0)/.12*(scene.impactForce??1)),
+    victory:slow?1:Math.min(1,(s.celebration??1)/.55),scarf:scene.scarf,
+    takeOff:slow?0:Math.max(0,1-(t-(scene.jumped??-1))/.09),
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};
 }
 export function draw(ctx,state){
@@ -600,23 +771,31 @@ export function draw(ctx,state){
   }
 
   const slow=reduced?.matches;
-  const v=s.camera+(slow?0:t*195);
+  const level=s.level??4;
+  const v=s.camera+(slow?0:t*weather[level].speed);
   c.save();
   c.lineJoin='round';c.lineCap='round';
   const motion=feedback(c,s,scene,slow);
-  storm(c,slow?0:t,v,scene,s.camera);
+  storm(c,slow?0:t,v,scene,s.camera,level);
   c.translate(-s.camera,0);
   s.platforms.forEach(([x,y,w],i)=>{
     if(s.assist===i){
       support(c,x,y,-1,s.extension,t);
       support(c,x+w,y,1,s.extension,t);
     }
-    if(x<s.camera+1100 && x+w>s.camera-100)car(c,x,y,w,t,i,s.camera);
+    const gap=s.platforms[i+1]?s.platforms[i+1][0]-x-w:0;
+    if(x<s.camera+1100 && x+w+gap>s.camera-100)car(c,x,y,w,t,i,s.camera,gap,weather[level].rim);
   });
   markers(c,s,t);
+  for(const g of s.gears??[]){
+    if(!g.taken && g.x>=s.camera-35 && g.x<=s.camera+995)gear(c,g.x,g.y,slow?0:t);
+  }
   for(const h of s.hazards)if(h.x+h.w>s.camera && h.x-h.w<s.camera+960)trap(c,h,t);
   for(const f of s.foes){
-    if(f.x<s.camera+1140 && f.x>s.camera-180)enemy(c,f,t);
+    if(f.x<s.camera+1140 && f.x>s.camera-180){
+      const recoil=f.id===scene.hitId?Math.max(0,1-(t-scene.hitTime)/.15):0;
+      enemy(c,f,t,recoil);
+    }
   }
   for(const b of s.shots){
     if(b.x<s.camera-40 || b.x>s.camera+1000)continue;
@@ -630,15 +809,16 @@ export function draw(ctx,state){
   }
   robot(c,p,t,motion);
   for(const fx of scene.fx)burst(c,fx,t,slow);
+  if(scene.caption && !slow)caption(c,scene.caption,t,s.camera);
   c.restore();
   if(!slow){
     c.save();
     c.beginPath();
-    for(const drop of rain){
+    for(let i=0;i<weather[level].rain;i++){
+      const drop=rain[i];
       const x=mod(drop.x-t*565,1030)-52, y=mod(drop.y+t*435,565)-18;
       c.moveTo(x,y);c.lineTo(x+drop.length,y-10);
     }
     c.strokeStyle='#bcdeff48';c.lineWidth=1;c.stroke();c.restore();
   }
 }
-

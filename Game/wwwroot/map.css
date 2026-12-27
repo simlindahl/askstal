@@ -1,0 +1,75 @@
+main[data-mode=map] > :is(#panel,#tools,aside,nav){display:none}
+#route-map{
+  position:absolute;inset:0;overflow:hidden;isolation:isolate;z-index:10;
+  font:900 2cqw/1 Arial,sans-serif;color:#fff4d9;
+  background:linear-gradient(#13062dc9,#26062d0d 37%,#220a3c55 62%,#120326e3),
+    url(./noir-atlas.webp) -0.12cqw -0.12cqw/121.91cqw auto no-repeat,#160b30;
+}
+#route-map button{
+  margin:0;padding:0;box-shadow:none;background:none;transform:none;
+  aspect-ratio:auto;border:none;border-radius:0;color:inherit;font:inherit;
+}
+#route-map button:focus-visible{outline:.3cqw solid white}
+#route-map button:disabled{cursor:default}
+#route-map svg{width:100%;height:auto;stroke:none;pointer-events:none}
+#route-map .route-lines{position:absolute;inset:0;z-index:-1}
+.route-title{position:absolute;left:13%;top:5%;transform:rotate(-2deg) skewX(-9deg)}
+.route-title b{display:inline-block;background:#ff1c69;padding:.32em .85em;font-size:1.55cqw;letter-spacing:.17em}
+.route-title div{font:italic 1000 4cqw/1 'Arial Black',Arial,sans-serif;letter-spacing:-.05em;-webkit-text-stroke:.13em #0a031a;paint-order:stroke;text-shadow:.05em .07em #ff922b,.09em .13em #ff115e}
+#route-map #map-back,#route-map #map-start,.route-total{
+  position:absolute;display:flex;align-items:center;justify-content:center;gap:1cqw;
+  border:.38cqw solid #0b0320;box-shadow:0 .45cqw #0b0320,.4cqw .8cqw #f2196b;
+  transform:skewX(-9deg);background:#ffcb27;color:#0b0320;
+}
+#route-map #map-back{top:5%;left:3.5%;width:7cqw;height:6.4cqw;background:#fff2d6}
+#route-map #map-back svg{width:4cqw}
+.route-total{right:4%;top:5%;background:#130624;color:#fff;border-color:#1e0831;box-shadow:.25cqw .3cqw #760d74;padding:.9cqw 1.65cqw;font-size:2.55cqw}
+#route-map .route-total svg{width:3.1cqw;color:#ffca18}
+#route-map .route-stop{
+  display:flex;flex-direction:column;align-items:center;width:20%;height:18cqw;
+  position:absolute;transform:translate(-50%,-4cqw);
+}
+.stop-emblem{
+  display:grid;place-items:center;flex:none;width:8cqw;height:8cqw;transform:rotate(-5deg);
+  font:italic 1000 4.7cqw/1 Arial,sans-serif;color:#140725;
+  border-radius:50%;border:.54cqw solid #0b0420;background:linear-gradient(#fff 10%,#4dffff 12% 76%,#18afcd 78%);
+  box-shadow:0 .5cqw #10032a,0 0 1.4cqw #60f7ff80;
+}
+#route-map .stop-emblem svg{width:3.7cqw}
+.route-stop:disabled .stop-emblem{background:#412655;color:#d2a9ed;box-shadow:0 .45cqw #0e0223}
+.route-stop[aria-current] .stop-emblem{
+  background:linear-gradient(#fff991 12%,#ffcb26 14% 73%,#ff8822 75%);
+  box-shadow:0 0 0 .28cqw white,0 0 0 .6cqw #ff115e,0 0 2cqw #ff1285;
+}
+.route-stop[aria-current]::before{
+  content:'';position:absolute;top:-3.8cqw;width:4cqw;height:2.1cqw;
+  clip-path:polygon(0 0,50% 32%,100% 0,50% 100%);background:var(--gold)
+}
+.stop-badge{
+  display:grid;gap:.45cqw;min-width:16cqw;padding:.7cqw 1.15cqw 1cqw;margin-top:1.1cqw;
+  background:#130523f5;transform:rotate(-1deg);border-bottom:.32cqw solid #84349e;
+}
+.route-stop[aria-current] .stop-badge{border-color:var(--gold)}
+.stop-gears,.stop-time{display:flex;align-items:center;justify-content:center;gap:.5cqw}
+.stop-gears span{display:flex;width:2.3cqw;color:#624678}
+.stop-gears .found{color:#ffcb25}
+.stop-time{white-space:nowrap;font:bold 1.86cqw/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums}
+#route-map .stop-time svg{width:1.94cqw;color:var(--cyan)}
+.route-stop:disabled .stop-time{color:#d2a9ed}
+.route-detail{position:absolute;left:5%;bottom:3.15%;display:grid;gap:.7cqw;transform:skewX(-8deg)}
+.route-detail b{font:italic 900 3cqw/1 Arial,sans-serif;white-space:pre}
+.route-detail span{font-size:1.85cqw;color:var(--cyan)}
+#route-map #map-start{bottom:4%;right:5%;width:23cqw;height:6.75cqw;font:italic 1000 3cqw/1 Arial,sans-serif}
+#route-map #map-start svg{width:2.7cqw}
+@media(prefers-reduced-motion:no-preference){
+ .route-pulse{animation:map-spark 4.6s linear infinite}
+ @keyframes map-spark{to{stroke-dashoffset:-1025}}
+ .route-stop[aria-current]::before{animation:map-bob .6s ease-in-out infinite alternate}
+ @keyframes map-bob{to{translate:0 .6cqw}}
+}
+.route-port{
+  position:absolute;right:5.5%;bottom:22%;text-align:center;
+  padding:.55cqw 1cqw .8cqw;background:#120522df;transform:skewX(-7deg);
+  font:italic 900 1.65cqw/1 Arial,sans-serif;letter-spacing:.1em;color:var(--cyan);
+}
+#route-map .route-port svg{width:15cqw;display:block;margin-bottom:.6cqw}

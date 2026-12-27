@@ -11,7 +11,14 @@ await host.RunAsync();
 
 public sealed class GameBridge
 {
-    readonly Run simulation = new();
+    Run simulation = new(1);
+
+    [JSInvokable]
+    public object StartLevel(int level)
+    {
+        simulation = new Run(level);
+        return simulation.Step(0, 0, false, false, false, false);
+    }
 
     [JSInvokable]
     public object Step(double dt, int axis, bool jump, bool dash, bool attack, bool pause, bool jumpHeld)

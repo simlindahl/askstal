@@ -6,13 +6,19 @@
 <link rel="preload" href="noir.webp" as="image">
 <title>Åskstål · Stormexpressen</title>
 <link rel="icon" href="icon.svg"><link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="chapter.css"><link rel="stylesheet" href="map.css">
 <main data-mode="loading">
 <canvas width="960" height="540" aria-label="Stormexpressen. Ta dig åt höger och besegra tågets väktare."></canvas>
+<div id="track"><b></b><span></span><i><em></em><em></em><em></em></i></div>
+<div id="intro"></div><div id="split"></div>
 <section id="panel" aria-labelledby="heading">
   <small id="chapter">STORMEXPRESSEN</small>
   <h1 id="heading">ÅSKSTÅL</h1>
   <p id="mission">Laddar tåget …</p>
+  <div id="result" hidden><div>TID<b></b></div><div>PERSONBÄSTA<b></b></div><div>KUGGHJUL<b class="pips"></b></div></div>
   <button id="go" data-action="jump"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M6 3L29 16L6 29Z"/></svg><span>SPELA</span></button>
+  <button id="routes" class="side" hidden><svg viewBox="0 0 32 32"><path d="M3 8L12 4L20 8L29 4V24L20 28L12 24L3 28ZM12 4V24M20 8V28"/></svg>KARTA</button>
+  <div class="options"><button id="again" hidden>↻ FRÅN START</button><button id="next" hidden>NÄSTA ▶</button></div>
 </section>
 <div id="tools">
 <button id="sound" aria-label="Musik och ljudeffekter" aria-pressed="true"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 12H8L16 5V27L8 20H3Z"/><path class="on" d="M20 11Q25 16 20 21M24 7Q33 16 24 25"/><path class="off" d="M20 12L28 20M20 20L28 12"/></svg></button>

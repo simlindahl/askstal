@@ -48,8 +48,10 @@ Check(phases.SetEquals([1,2,3]), "All boss phases reached");
 Check(events.Contains("checkpoint") && events.Contains("hit") && events.Contains("win"),"Progress events");
 Check(events.Contains("shot") && events.Contains("parry"),"Boss volleys and blade deflection");
 Check(events.Contains("kill") && events.Contains("bossKill") && events.Contains("land"),"Combat and landing cues");
+Check(frame.collected==7 && frame.level==4,"All three final gears");
 Check(!events.Contains("fall"),"Victory route should clear all roof gaps");
 frame=Tick(jump:true);
+Check(frame.collected==0 && frame.time==0,"A replay starts with an empty collection and clock");
 Check(frame.mode=="run" && frame.checkpoint==0 && frame.p.x==120 && frame.p.hp==5,"Victory restarts entire level");
 
 var paused=Tick(pause:true);
@@ -100,7 +102,10 @@ for(int i=0;i<300 && !((string[])frame.events).Contains("fall");i++) frame=Tick(
 Check(frame.p.x==frame.checkpointX && frame.p.hp==4,"Falling costs a life and returns to flag");
 for(int i=0;i<600 && frame.mode=="run";i++) frame=Tick(-1);
 Check(frame.mode=="lost" && frame.p.hp==0,"No lives left");
+double elapsed=frame.time;
+int beforeRetry=frame.collected;
 frame=Tick(jump:true);
+Check(frame.time==elapsed && elapsed>0 && frame.collected==beforeRetry && beforeRetry==3,"Flag preserves elapsed time and gears");
 Check(frame.mode=="run" && frame.p.hp==5 && frame.p.x==frame.checkpointX,"Retry keeps flag");
 double JumpHeight(bool held)
 {
@@ -180,3 +185,41 @@ Check(frame.p.grounded && frame.p.x>823 && frame.p.x<845 && frame.assist==1,"Cat
 for(int i=0;i<6;i++) frame=Tick(1);
 Check(frame.assist==-1 && frame.p.grounded,"Retract only after a safe landing");
 Console.WriteLine("Adaptive landing and reset checks passed.");
+
+// Exercise three separate complete routes using only public commands, including the gunner lesson.
+// The fourth is the original boss route above.
+for(int level=1;level<=3;level++)
+{
+    run=new Run(level);
+    frame=Tick();
+    Check(frame.level==level && frame.collected==0 && frame.gears.Length==3,"Fresh chapter level");
+    foreach(dynamic foe in frame.foes) Check(foe.kind!="boss","Only the finale has a boss");
+    jumps=new Queue<int>(level switch
+    {
+        1 => [650,1340,2200,2810],
+        2 => [690,1470,2350,3040],
+        _ => [680,1460,2370,3000]
+    });
+    int pickups=0;
+    double initialY=frame.platforms[1][1];
+    bool moving=false;
+    events.Clear();
+    for(int i=0;i<1200 && frame.mode=="run";i++)
+    {
+        bool jump=jumps.TryPeek(out int mark) && frame.p.x>=mark;
+        if(jump) jumps.Dequeue();
+        frame=Tick(1,jump,attack:i%20==0);
+        moving |= Math.Abs(frame.platforms[1][1]-initialY)>30;
+        foreach(string name in frame.events)
+        {
+            events.Add(name);
+            if(name=="gear") pickups++;
+        }
+    }
+    Check(frame.mode=="won" && frame.checkpoint==1 && !events.Contains("fall"),$"Beat 1-{level} without falling");
+    Check(frame.collected==7 && pickups==3,$"Three unique gears on 1-{level}");
+    foreach(dynamic gear in frame.gears) Check(gear.taken,"Gear marked taken");
+    Check(moving==(level==2),"Moving car in Full fart");
+    if(level==3) Check(events.Contains("shot") && events.Contains("parry"),"Deflect gunner shots");
+}
+Console.WriteLine("All four Stormexpressen routes cleared with twelve gears.");

@@ -21,8 +21,9 @@ export function createFeedback(reduced) {
         camera=frame.camera;
       }else{
         if(events.includes('bossKill') && !reduced.matches)slow=18;
+        else if(!reduced.matches && (events.includes('parry')||events.includes('kill')))slow=Math.max(slow,2);
         // A small, damped follow instead of swinging the camera on reversal.
-        const target=Math.max(0,Math.min(3180,p.x-346));
+        const target=Math.max(0,Math.min(3180,p.x-310+Math.min(0,p.vx)*.10));
         camera+=(target-camera)*(1-Math.exp(-dt*12));
         const speed=Math.min(1,Math.abs(p.vx)/390);
         if(p.grounded && previous.grounded && !p.dash)
@@ -54,8 +55,9 @@ export function interpolate(a,b,u){
     const old=a.shots[i];
     return old && old.vx===s.vx && Math.abs(old.x-s.x)<12 && old.y===s.y?point(old,s):s;
   });
-  const hazards=b.hazards.map((h,i)=>point(a.hazards[i],h));
-  const result={...b,p,foes,shots,hazards};
+  const hazards=b.hazards.map((h,i)=>a.hazards[i]?point(a.hazards[i],h):h);
+  const platforms=b.platforms?.map(([x,y,w],i)=>[x,mix(a.platforms[i][1],y),w]);
+  const result={...b,p,foes,shots,hazards,platforms};
   for(const key of ['time','camera','distance','run','lean','flutter'])
     result[key]=mix(a[key],b[key]);
   return result;
