@@ -189,8 +189,10 @@ Console.WriteLine("Adaptive landing and reset checks passed.");
 // Play all chapter stages at the client's 48 updates per second. A held full jump near
 // each approaching edge should clear the ordinary route without dash or air jump.
 const int updatesPerSecond=48;
-for(int level=1;level<=4;level++)
+for(int level=1;level<=24;level++)
 {
+    int stage=(level-1)%4+1;
+    string code=$"{(level-1)/4+1}-{stage}";
     var samples=new List<object>();
     int normalTicks=0;
     foreach(string route in new[]{ "main", "retry", "rings" })
@@ -202,19 +204,19 @@ for(int level=1;level<=4;level++)
         bool moving=false;
         frame=run.Step(0,0,false,false,false,false);
         Check(frame.level==level && frame.checkpoint==0 && frame.checkpoints.Length==3 &&
-            frame.collected==0 && frame.gears.Length==3,$"Fresh stage 1-{level}");
+            frame.collected==0 && frame.gears.Length==3,$"Fresh stage {code}");
         int flags=0, pickups=0, ticks=0, section=1, slow=0, boosts=0, secondJump=-1;
         while(ticks<300*updatesPerSecond && frame.mode=="run")
         {
             double x=frame.p.x;
             bool jump=false;
-            bool arena=level==4 && x>=frame.exit-870;
+            bool arena=stage==4 && x>=frame.exit-870;
             foreach(double[] roof in frame.platforms)
             {
-                if(level==2 && !moving)
+                if(stage==2 && !moving)
                 {
                     initialHeights.TryAdd(roof[0],roof[1]);
-                    moving |= Math.Abs(roof[1]-initialHeights[roof[0]])>30;
+                    moving |= Math.Abs(roof[1]-initialHeights[roof[0]])>(level==2 ? 30 : 20);
                 }
                 if(!arena && frame.p.grounded && roof[0]<=x && x<=roof[0]+roof[2] &&
                     roof[0]+roof[2]-x<=(level==1 ? 110 : 95)) jump=true;
@@ -224,7 +226,7 @@ for(int level=1;level<=4;level++)
             foreach(dynamic foe in frame.foes)
             {
                 if(foe.kind!="boss") continue;
-                Check(level==4,"Only the finale has a boss");
+                Check(stage==4,"Only the finale has a boss");
                 if(!arena) continue;
                 newPhase=phases.Add((int)foe.phase);
                 double distance=foe.x-x;
@@ -249,7 +251,7 @@ for(int level=1;level<=4;level++)
             events.UnionWith(cues);
             if(cues.Contains("bossKill")) slow=18;
             else if(cues.Contains("kill") || cues.Contains("parry")) slow=2;
-            Check(!cues.Contains("fall"),$"Unexpected fall in {level} {route} after x={x:F0}, section {section}");
+            if(cues.Contains("fall")) throw new Exception($"Unexpected fall in {level} {route} after x={x:F0}, section {section}");
             if(cues.Contains("gear")) pickups++;
             bool flag=cues.Contains("checkpoint");
             if(cues.Contains("dash")) boosts++;
@@ -259,7 +261,7 @@ for(int level=1;level<=4;level++)
             if(frame.section!=section) Check(frame.section==++section,"Visit sections in sequence");
             if(!flag) continue;
             flags++;
-            Check(frame.checkpoint==flags,"Each checkpoint triggers once");
+            Check(frame.checkpoint==flags && frame.p.hp==frame.p.maxHp,$"Checkpoint {flags} on {code} restores health and triggers once");
             if(route=="retry")
             {
                 // Deliberately run off the next roof after each flag, then resume.
@@ -275,25 +277,25 @@ for(int level=1;level<=4;level++)
                 Check((frame.collected & mask)==mask,"A fall preserves gears");
             }
         }
-        Check(frame.mode=="won" && section==5 && flags==3,$"Complete all sections on 1-{level} ({route}, x={frame.p.x}, hp={frame.p.hp})");
+        Check(frame.mode=="won" && section==5 && flags==3 && frame.checkpoint==3,$"Complete all sections on {code} ({route}, x={frame.p.x}, hp={frame.p.hp})");
         if(route=="rings")
         {
-            Console.WriteLine($"Fast route {ticks} steps with {boosts} rings.");
-            Check(boosts>=6 && ticks<normalTicks && frame.collected==7,$"Faster route with gears on 1-{level}");
+            Console.WriteLine($"Fast route {code} completed in {ticks} steps with {boosts} rings.");
+            Check(boosts>=6 && ticks<normalTicks && frame.collected==7,$"Faster route with gears on {code}");
         }
         if(route=="main")
         {
             normalTicks=ticks;
-            Check(frame.collected==7 && pickups==3,$"Three unique gears on 1-{level} (mask={frame.collected})");
+            Check(frame.collected==7 && pickups==3,$"Three unique gears on {code} (mask={frame.collected})");
             foreach(dynamic gear in frame.gears) Check(gear.taken,"Gear marked taken");
-            if(level==2) Check(moving,"Moving car in Full fart");
-            if(level==3) Check(events.Contains("shot") && events.Contains("parry"),"Deflect gunner shots");
-            if(level==4) Check(events.Contains("bossKill") && phases.SetEquals([1,2,3]),"Beat all boss phases");
-            Check(ticks>=180*updatesPerSecond && ticks<=300*updatesPerSecond,$"Stage 1-{level} lasts 3–5 minutes");
-            Console.WriteLine($"Stage 1-{level} completed in {ticks} steps ({ticks/(double)updatesPerSecond:F2} s), no retries.");
+            if(stage==2) Check(moving,$"Moving platform on {code}");
+            if(stage==3) Check(events.Contains("shot") && events.Contains("parry"),"Deflect gunner shots");
+            if(stage==4) Check(events.Contains("bossKill") && phases.SetEquals([1,2,3]),$"Beat all boss phases on {code}");
+            Check(ticks>=180*updatesPerSecond && ticks<=300*updatesPerSecond,$"Stage {code} lasts 3–5 minutes");
+            Console.WriteLine($"Stage {code} completed in {ticks} steps ({ticks/(double)updatesPerSecond:F2} s), no retries.");
             if(args.Length>level) File.WriteAllText(args[level],System.Text.Json.JsonSerializer.Serialize(samples,
                 new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
         }
     }
 }
-Console.WriteLine("All four Stormexpressen routes cleared with twelve gears.");
+Console.WriteLine("All 24 routes cleared with 72 gears and six three-phase bosses.");

@@ -1,8 +1,13 @@
-const stops = [
-  {name:'Uppvaknandet', x:129, y:294, hint:'3–5 min  ·  Tre kontrollpunkter'},
-  {name:'Full fart', x:357, y:201, hint:'3–5 min  ·  Fartportar och pressar'},
-  {name:'Kortslutning', x:598, y:283, hint:'3–5 min  ·  Slå tillbaka skotten!'},
-  {name:'Järnjätten', x:828, y:173, hint:'3–5 min  ·  Besegra Järnjätten!'}
+import {chapters,stages,number,chapterIndex,clock} from './records.mjs';
+const stops=[{x:129,y:294},{x:357,y:201},{x:598,y:283},{x:828,y:173}];
+const colors=['#ff3eae','#33ffe3','#90eaff','#ff8135','#ffc3fe','#ff4064'];
+const landmarks=[
+  'M0 400V190L90 142V240H210V100L260 60V225H350V410Z',
+  'M0 410V366H100V128H46V110H100V75L125 63V110H320L355 128H125V366H181V314H272V366H350V410ZM240 128V230H212V272H268V230H245V128Z',
+  'M0 414V292L50 240L70 255L171 65L231 207L263 157L364 331V414Z',
+  'M0 418V351L65 288L73 100H115L124 297L168 322L188 155H221L236 326L273 282L303 351L365 320V418Z',
+  'M0 410V374H360V410ZM8 226H305L253 258H183L159 284L128 258H58ZM65 226V160H91V114H117V160H149V83L169 49L189 83V171H212V142H247V226Z',
+  'M0 412V342H48V149L87 97L118 149V242H135V97L174 33L213 97V232H240V161L274 111L310 161V339H360V412Z'
 ];
 const gear = '<svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M12 1h8l1 5 4-2 5 6-4 3 5 1v6l-5 1 3 4-5 5-4-3-1 4h-7l-1-5-4 3-5-5 3-4-5-1v-6l5-1-3-4 5-5 4 3zm4 9a6 6 0 1 0 0 12 6 6 0 1 0 0-12"/></svg>';
 const lock = '<svg aria-hidden="true" viewBox="0 0 40 44"><path d="M10 19v-5a10 10 0 0 1 20 0v5" stroke="currentColor" fill="none" stroke-width="5"/><path fill-rule="evenodd" fill="currentColor" d="M4 17h32v24H4zM18 30v5h4v-5a4 4 0 1 0-4 0"/></svg>';
@@ -14,6 +19,7 @@ const rails = `<svg class="route-lines" viewBox="0 0 960 540" aria-hidden="true"
     <path id="support" d="M-25 0h50v12h-7l9 370h-54l9-370h-7z"/>
     <pattern id="screen-dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#13072e"/></pattern>
   </defs>
+  <g id="scenery" stroke-width="2" fill="#10072ce0"></g>
   <g fill="#110825" stroke="#29103c" stroke-width="2">
     ${stops.map(s=>`<use href="#support" x="${s.x}" y="${s.y}"/>`).join('')}
     <use href="#support" x="251" y="243"/><use href="#support" x="477" y="241"/><use href="#support" x="715" y="229"/>
@@ -32,11 +38,6 @@ const rails = `<svg class="route-lines" viewBox="0 0 960 540" aria-hidden="true"
   <path fill="#69fffc" d="M0 448l279-5-16 5L0 453Z"/>
 </svg>`;
 
-function clock(cs){
-  const pair=n=>String(n).padStart(2,'0');
-  return pair(Math.floor(cs/6000))+':'+pair(Math.floor(cs/100)%60)+','+pair(cs%100);
-}
-
 export function createMap(root,select,back){
   const map=document.createElement('div');
   map.id='route-map';
@@ -48,66 +49,78 @@ export function createMap(root,select,back){
     <button id="map-back" aria-label="Tillbaka till menyn"><svg viewBox="0 0 40 40"><path fill="currentColor" d="M2 20 19 3l6 6-7 7h20v8H18l7 7-6 6Z"/></svg></button>
     <div class="route-title"><b>KAPITEL 01</b><div>STORMEXPRESSEN</div></div>
     <div class="route-total">${gear}<span></span></div>
-    <div class="route-port" hidden>
-      <svg viewBox="0 0 170 58" aria-hidden="true">
-        <path fill="#240e40" d="M4 40h85l-9 10H24Zm15-14h14v14H19Zm17 6h16v8H36Z"/>
-        <g fill="none" stroke="#62f8ff" stroke-width="2">
-          <path d="M4 40h85l-9 10H24Zm15-14h14v14H19Zm17 6h16v8H36Zm22 0h16V11H58m8 0v15"/>
-          <path d="M59 12h94v5H74m4-6 44-9 27 9M92 50h69m-49 0 5-33h10l6 33m-18-8 13-9-11-8 10-7M17 56h78m9 0h46"/>
-        </g>
-        <path fill="#ffca22" d="M56 25h19v12H56Z"/>
-        <path fill="#ff2861" d="M160 4l10 9-10 9Z"/>
-      </svg>NEONHAMNEN
-    </div>
+    <div class="chapter-tabs" aria-label="Kapitel"></div>
     <div class="route-stops"></div>
     <div class="route-detail" aria-live="polite"><b></b><span></span></div>
     <button id="map-start"><svg viewBox="0 0 30 30"><path fill="currentColor" d="M5 2L27 15 5 28Z"/></svg>SPELA</button>`;
   root.appendChild(map);
-  let progress,selected;
+  let progress,selected,page;
+  const tabs=chapters.map((name,i)=>{
+    const tab=document.createElement('button');
+    tab.textContent=i+1;
+    tab.style.setProperty('--tone',colors[i]);
+    tab.setAttribute('aria-label',name);
+    tab.onclick=()=>highlight(Math.min(progress.unlocked,4*i+1));
+    map.querySelector('.chapter-tabs').appendChild(tab);
+    return tab;
+  });
   const buttons=stops.map(({x,y},i)=>{
     const button=document.createElement('button');
-    button.dataset.level=i+1;
     button.style.left=x/960*100+'%';
     button.style.top=y/540*100+'%';
     button.className='route-stop';
-    button.onclick=()=>select(i+1);
-    button.onfocus=()=>highlight(i+1);
+    button.onclick=()=>select(page*4+i+1);
+    button.onfocus=()=>highlight(page*4+i+1);
     map.querySelector('.route-stops').appendChild(button);
     return button;
   });
   const start=map.querySelector('#map-start');
   start.onclick=()=>select(selected);
   map.querySelector('#map-back').onclick=back;
+  function showChapter(index){
+    page=index;
+    map.style.setProperty('--tone',colors[page]);
+    map.setAttribute('aria-label',chapters[page]+', välj bana');
+    map.querySelector('.route-title b').textContent='KAPITEL 0'+(page+1);
+    map.querySelector('.route-title div').textContent=chapters[page].toUpperCase();
+    map.querySelector('#scenery').innerHTML=[0,1,2].map(n=>
+      `<path opacity=".66" transform="translate(${n*356-44} ${n===1?10:48})" stroke="${colors[page]}" d="${landmarks[page]}"/>`).join('');
+    tabs.forEach((tab,i)=>{
+      tab.disabled=i*4>=progress.unlocked;
+      tab.setAttribute('aria-pressed',String(i===page));
+    });
+    let total=0;
+    buttons.forEach((button,i)=>{
+      const j=page*4+i,cs=progress.best[j],mask=progress.gears[j];
+      const count=[0,1,2].filter(bit=>mask&(1<<bit)).length;
+      total+=count;
+      button.dataset.level=j+1;
+      button.disabled=j>=progress.unlocked;
+      button.setAttribute('aria-label',stages[j]+', '+(button.disabled?'låst':(cs?'personbästa '+clock(cs):'inget rekord')+', '+count+' av 3 kugghjul'));
+      button.innerHTML=`<span class="stop-emblem">${button.disabled?lock:i+1}</span>
+        <span class="stop-badge">
+          <span class="stop-gears">${[0,1,2].map(n=>`<span class="${mask&(1<<n)?'found':''}">${gear}</span>`).join('')}</span>
+          <span class="stop-time">${cs?trophy+clock(cs):stages[j]}</span>
+        </span>`;
+    });
+    map.querySelector('.route-total span').textContent=total+' / 12';
+  }
   function highlight(level){
     selected=level;
+    if(page!==chapterIndex(level))showChapter(chapterIndex(level));
     buttons.forEach((button,i)=>{
-      if(i+1===selected)button.setAttribute('aria-current','true');
+      if(page*4+i+1===level)button.setAttribute('aria-current','true');
       else button.removeAttribute('aria-current');
     });
-    map.querySelector('.route-detail b').textContent='1–'+level+'   '+stops[level-1].name;
-    map.querySelector('.route-detail span').textContent=progress.chapterComplete && level===4
-      ? 'Nästa kapitel  ·  Neonhamnen'
-      : progress.best[level-1] ? 'Slå ditt rekord!' : stops[level-1].hint;
-    start.setAttribute('aria-label','Spela '+stops[level-1].name);
+    map.querySelector('.route-detail b').textContent=number(level)+'   '+stages[level-1];
+    const total=progress.gears.reduce((sum,m)=>sum+(m&1)+((m>>1)&1)+((m>>2)&1),0);
+    map.querySelector('.route-detail span').textContent=(progress.best[level-1]?'Slå ditt rekord!':'3–5 min')+'  ·  '+total+' / 72 kugghjul';
+    start.setAttribute('aria-label','Spela '+stages[level-1]);
   }
   return {
     show(data,level){
       progress=data;
-      map.querySelector('.route-port').hidden=!data.chapterComplete;
-      let total=0;
-      buttons.forEach((button,i)=>{
-        const cs=data.best[i],mask=data.gears[i];
-        const won=[0,1,2].filter(bit=>mask&(1<<bit)).length;
-        total+=won;
-        button.disabled=i>=data.unlocked;
-        button.setAttribute('aria-label',`${i+1}. ${stops[i].name}, ${button.disabled?'låst':(cs?'personbästa '+clock(cs):'inget rekord')+', '+won+' av 3 kugghjul'}`);
-        button.innerHTML=`<span class="stop-emblem">${button.disabled?lock:i+1}</span>
-          <span class="stop-badge">
-            <span class="stop-gears">${[0,1,2].map(n=>`<span class="${mask&(1<<n)?'found':''}">${gear}</span>`).join('')}</span>
-            <span class="stop-time">${cs?trophy+clock(cs):stops[i].name}</span>
-          </span>`;
-      });
-      map.querySelector('.route-total span').textContent=total+' / 12';
+      page=null;
       highlight(Math.max(1,Math.min(data.unlocked,level??data.unlocked)));
       map.hidden=false;
     },

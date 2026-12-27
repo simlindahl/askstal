@@ -1,6 +1,6 @@
-# Åskstål · Stormexpressen
+# Åskstål
 
-Spela [Åskstål](https://simlindahl.github.io/askstal/). Klara fyra banor på Stormexpressen och samla tolv kugghjul. På kartan ser du ditt personbästa per bana. Tider och kugghjul sparas lokalt i webbläsaren. [Plan och rekordregler](PLAN.md).
+Spela [Åskstål](https://simlindahl.github.io/askstal/). Res genom sex kapitel, klara 24 banor och samla 72 kugghjul. Varje kapitel slutar med en boss i tre faser. Välj ett upplåst kapitel med siffrorna på kartan eller gå mellan banor med vänster och höger. På kartan ser du ditt personbästa per bana. Tider och kugghjul sparas lokalt i webbläsaren. [Plan och rekordregler](PLAN.md).
 
 | Handling | Tangentbord | Xbox |
 | --- | --- | --- |

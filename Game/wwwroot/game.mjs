@@ -1,4 +1,4 @@
-import {clock,finish,readProgress,stages} from './records.mjs';
+import {clock,finish,readProgress,stages,chapters,chapterIndex,number} from './records.mjs';
 import {createMap} from './map.mjs';
 import {createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
 import {createScore} from './score.mjs';
@@ -141,6 +141,30 @@ export async function start(sim) {
       ['Järnjätten','Slå till när skölden öppnas!']
     ]
   ];
+  const districts=[
+    ['Kajen','Kranarna','Torrdockan','Piren','Fyren'],
+    ['Isflaken','Glaciären','Frostbron','Snöpasset','Polarnatten'],
+    ['Schaktet','Smedjan','Lavafloden','Djupet','Eldporten'],
+    ['Ballongkajen','Vindarna','Flygtornen','Molnhavet','Solspiran'],
+    ['Yttermuren','Vakttornet','Åskbron','Kärnan','Tronsalen']
+  ];
+  const missions=[
+    ['Tänd fyren!','Flyg förbi kranarna!','Slå tillbaka skotten!','Befria hamnen!'],
+    ['Följ norrskenet!','Hoppa mellan isflaken!','Parera i snöstormen!','Bryt isen!'],
+    ['Följ glöden ner!','Rusa under pressarna!','Ta dig över lavan!','Släck ugnen!'],
+    ['Upp bland molnen!','Dubbelhoppa genom portarna!','Skydda luftskeppen!','Ta tillbaka himlen!'],
+    ['Öppna stormporten!','Nå det högsta tornet!','Slå dig genom blixtarna!','Rädda världen!']
+  ];
+  function segment(level,section){
+    const chapter=chapterIndex(level),slot=(level-1)%4;
+    if(!chapter)return routesByLevel[slot][section-1];
+    const name=slot===3 && section===5?stages[level-1]:districts[chapter-1][section-1];
+    const hints=[missions[chapter-1][slot],'Ta fart med ett dubbelhopp!',
+      slot>=2?'Slå tillbaka skotten!':'Se upp för rörliga tak!',
+      slot>=2?'Parera för att ladda rusningen!':'Hitta fartportarna!',
+      slot===3?'Slå när skölden öppnas!':'Sista spurten!'];
+    return [name,hints[section-1]];
+  }
   function caption(title,hint){
     const intro=el('intro'),tip=document.createElement('span');
     intro.textContent=title;
@@ -149,7 +173,7 @@ export async function start(sim) {
   }
   let section=1,captionUntil=0;
   const elapsed=()=>Math.round(ticks*100/simulationHz);
-  const stageName=()=> '1–'+level+'  /  '+stages[level-1].toUpperCase();
+  const stageName=()=> number(level)+'  /  '+stages[level-1].toUpperCase();
   const map=createMap(root,begin,()=>show('title'));
   function openMap(){
     if(root.dataset.mode==='run')return;
@@ -157,15 +181,16 @@ export async function start(sim) {
   }
   routes.onclick=openMap;
   again.onclick=()=>begin(level);
-  next.onclick=()=>level===4?openMap():begin(level+1);
+  next.onclick=()=>level===stages.length?openMap():begin(level+1);
   function paintTime(){
     timer.textContent=clock(elapsed());
+    const boss=inArena(frame) && frame.level>4 && frame.foes.find(f=>f.kind==='boss');
+    el('boss-name').textContent=boss?stages[frame.level-1].toUpperCase()+'   /   FAS '+boss.phase:'';
     for(let i=0;i<3;i++)gears[i].classList.toggle('found',!!(frame.collected&(1<<i)));
     if(frame.section>section){
       section=frame.section;
-      const route=routesByLevel[level-1];
-      const [name,hint]=route[section-1];
-      caption(section+' / '+route.length+'   '+name.toUpperCase(),hint);
+      const [name,hint]=segment(level,section);
+      caption(section+' / 5   '+name.toUpperCase(),hint);
       captionUntil=ticks+simulationHz*1.65;
     }
     el('intro').classList.toggle('active',ticks<captionUntil && (split==null || elapsed()-split>=165));
@@ -181,9 +206,9 @@ export async function start(sim) {
     previous=null;current={...frame,...feedback.view()};
     events=['checkpoint'];
     const best=progress.best[level-1];
-    track.querySelector('span').textContent=best?'★ '+clock(best):'1–'+level;
+    track.querySelector('span').textContent=best?'★ '+clock(best):number(level);
     el('split').textContent='';
-    caption(stageName(),routesByLevel[level-1][0][1]);
+    caption(stageName(),segment(level,1)[1]);
     paintTime();show('run');
   }
   function show(mode) {
@@ -196,10 +221,12 @@ export async function start(sim) {
     (run?go:air).removeAttribute('data-action');
     (run?air:go).dataset.action='jump';
     result.hidden=mode!=='won';again.hidden=mode!=='pause'&&mode!=='lost';
-    next.hidden=mode!=='won';routes.hidden=run||mode==='map';
+    next.hidden=mode!=='won';routes.hidden=run||mode==='map'||(mode==='won'&&level===stages.length);
+    root.classList.toggle('champion',mode==='won'&&level===stages.length);
     if(run||mode==='map')return;
     let [chapter,title,mission,action]=panels[mode];
     if(mode==='title'){
+      chapter=chapters[chapterIndex(level)].toUpperCase();
       const pb=progress.best[level-1];
       mission=stageName()+(pb?'   ★ '+clock(pb):'');
     }else{
@@ -207,11 +234,17 @@ export async function start(sim) {
       if(mode==='pause')mission='Y / V  Karta    ·    R  Från start    ·    A  Fortsätt';
       if(mode==='lost' && frame.checkpoint)action='FORTSÄTT';
       if(mode==='won'){
-        next.textContent=level===4?'KAPITELKARTA':'NÄSTA ▶';
+        next.textContent=level===stages.length?'KARTA':level%4===0?'NYTT KAPITEL ▶':'NÄSTA ▶';
         const {previous:old,record,saved}=verdict;
         title=record?(old?'NYTT REKORD!':'FÖRSTA REKORDET!'):'BANAN KLAR!';
         mission=old?(record?clock(old-elapsed())+' snabbare!':old===elapsed()?'Lika med rekordet!':clock(elapsed()-old)+' från rekordet'):'Din första tid på banan!';
-        if(level===4)mission='Tåget är räddat!  '+mission;
+        if(level%4===0)mission=['Tåget är räddat!','Fyren lyser!','Isen spricker!','Gruvan är fri!','Himlen är klar!','Alla sex kapitel klara!'][chapterIndex(level)]+'  '+mission;
+        if(level===stages.length){
+          title='DU RÄDDADE VÄRLDEN!';
+          const allGears=progress.gears.every(mask=>mask===7);
+          chapter=allGears?'★   ALLA 72 KUGGHJUL   ★':'ÅSKSTÅL   ★   24 / 24';
+          if(record)mission=(old?'Nytt rekord!  ':'')+mission;
+        }
         if(!saved)mission+='  Sparat bara här tills du stänger.';
         const values=result.querySelectorAll('b');
         values[0].textContent=clock(elapsed());

@@ -17,26 +17,46 @@ public sealed class Run
     static AttackPattern Phase(double warning, double speed, double[] volleys) =>
         new(new EnemyBehavior(315, 58, speed, 460, 110, 115, warning, .24, .36),
             140, ShotSpeed: 294, ShotOffsets: volleys);
-    Fighter Giant() => new(Exit-370, 6, Phase(.70, 145, []), Phase(.55, 190, [-30]), Phase(.44, 240, [-30,-90]));
+    int Chapter => (level-1)/4+1;
+    int Stage => (level-1)%4+1;
+    bool Finale => Stage==4;
+    Fighter Giant() => Chapter switch
+    {
+        1 => new(Exit-370, 6, Phase(.70,145,[]), Phase(.55,190,[-30]), Phase(.44,240,[-30,-90])),
+        2 => new(Exit-370, 6, Phase(.75,180,[-72]), Phase(.56,155,[-28,-68]), Phase(.42,215,[-24])),
+        3 => new(Exit-370, 6, Phase(.64,175,[-30]), Phase(.62,225,[-80]), Phase(.48,205,[-24,-72,-120])),
+        4 => new(Exit-370, 9, Phase(.78,135,[]), Phase(.60,215,[-24]), Phase(.50,220,[-24,-64])),
+        5 => new(Exit-370, 9, Phase(.65,215,[-90]), Phase(.54,180,[-28,-100]), Phase(.42,250,[-24,-82])),
+        _ => new(Exit-370, 9, Phase(.68,190,[-26]), Phase(.52,220,[-26,-84]), Phase(.43,245,[-25,-70,-115]))
+    };
     Fighter[] Spawn()
     {
         if(shortCourse) return [Scout(445), Scout(1330), Scout(1960), Scout(2860), Giant()];
-        int[] scouts = level switch
+        int[] scouts = Stage switch
         {
             1 => [2,6,9,12,14,17,18,22,24,27,31,33,38,42,44,47,49,52,55,58,61,62,65,67,70,72,75,76,78],
             2 => [2,5,8,11,14,17,19,22,25,30,34,36,39,42,45,48,51,54,57,60,63,66,68,71,74,78],
             3 => [2,7,9,14,18,22,27,31,35,38,40,45,49,51,56,60,64,69,72,76],
             _ => [1,3,5,8,11,14,17,18,21,24,26,29,33,35,38,41,43,47,50,53,56,57,61,63,66,70,73,75,77]
         };
-        int[] gunners = level switch
+        int[] gunners = Stage switch
         {
             3 => [4,11,16,20,24,26,29,33,37,42,46,48,52,55,59,62,65,67,71,74,78],
             4 => [12,16,22,27,32,40,46,52,55,59,64,68,74],
             _ => []
         };
+        if(Chapter>1)
+        {
+            // Stagger the patrols between chapters and leave the checkpoint roofs clear.
+            if(Stage==1) gunners=[11,19,29,39,50,59,68,74];
+            if(Stage==2) gunners=[9,16,27,37,43,53,62,70,76];
+            int Shift(int i) => 2 + (i-2+Chapter*7+Stage*3)%75;
+            gunners = gunners.Select(Shift).Except(flagCars).Except(presses).ToArray();
+            scouts = scouts.Select(Shift).Except(flagCars).Except(presses).Except(gunners).ToArray();
+        }
         int Home(int i) => (int)(roofs[i].Left+roofs[i].Right)/2 + 60;
         var drones = scouts.Select(i=>Scout(Home(i))).Concat(gunners.Select(i=>Gunner(Home(i))));
-        return level==4 ? drones.Append(Giant()).ToArray() : drones.ToArray();
+        return Finale ? drones.Append(Giant()).ToArray() : drones.ToArray();
     }
 
     readonly bool shortCourse;
@@ -81,7 +101,7 @@ public sealed class Run
 
     // Four cars per phrase. The lead roof is always stationary for safe recovery.
     // Neighbouring groups are separated by a jump, so their order can change.
-    enum Phrase { Straight, Steps, Lift, Dive, Chase, Pair, Surge, Mill, Ramp, Gauntlet, Arena }
+    enum Phrase { Straight, Steps, Lift, Dive, Chase, Pair, Surge, Mill, Ramp, Gauntlet, Arena, Pier, Floe, Vent, Cloud, Tower }
     static Car[] PhraseCars(Phrase phrase) => phrase switch
     {
         Phrase.Straight => [new(760,430,0),new(1030,430,95),new(645,400,0),new(750,400,115)],
@@ -94,6 +114,11 @@ public sealed class Run
         Phrase.Mill => [new(1030,415,105),new(750,385,120),new(540,410,100),new(760,410,105)],
         Phrase.Ramp => [new(540,405,90),new(540,390,85),new(540,380,110),new(1030,380,115)],
         Phrase.Gauntlet => [new(750,405,115),new(540,400,105,28),new(760,400,110),new(1030,415,105)],
+        Phrase.Pier => [new(1030,420,100),new(645,405,105,32),new(760,405,95,32),new(540,390,110)],
+        Phrase.Floe => [new(645,390,95),new(540,405,105,29),new(540,405,115),new(750,390,110)],
+        Phrase.Vent => [new(760,415,100),new(1030,385,110),new(645,410,95,24),new(760,400,110)],
+        Phrase.Cloud => [new(540,420,95),new(645,395,100,35),new(750,375,105),new(1030,395,120)],
+        Phrase.Tower => [new(750,425,95),new(645,410,90,30),new(760,385,95,25),new(540,365,110)],
         Phrase.Arena => [new(645,420,105),new(760,390,85),new(645,420,110),new(1030,418,0)],
         _ => throw new ArgumentOutOfRangeException(nameof(phrase))
     };
@@ -120,6 +145,131 @@ public sealed class Run
                 Phrase.Mill, Phrase.Surge, Phrase.Pair, Phrase.Mill,
                 Phrase.Lift, Phrase.Steps, Phrase.Chase, Phrase.Pair,
                 Phrase.Gauntlet, Phrase.Straight, Phrase.Ramp, Phrase.Arena],
+            // Neonhamnen
+            5 => [
+                Phrase.Straight, Phrase.Dive, Phrase.Pier, Phrase.Chase,
+                Phrase.Pier, Phrase.Chase, Phrase.Lift, Phrase.Pier,
+                Phrase.Pair, Phrase.Pier, Phrase.Mill, Phrase.Dive,
+                Phrase.Pier, Phrase.Chase, Phrase.Lift, Phrase.Ramp,
+                Phrase.Dive, Phrase.Pier, Phrase.Lift, Phrase.Arena],
+            6 => [
+                Phrase.Chase, Phrase.Pier, Phrase.Straight, Phrase.Lift,
+                Phrase.Pier, Phrase.Surge, Phrase.Pier, Phrase.Dive,
+                Phrase.Lift, Phrase.Mill, Phrase.Pier, Phrase.Straight,
+                Phrase.Ramp, Phrase.Pier, Phrase.Lift, Phrase.Chase,
+                Phrase.Surge, Phrase.Pier, Phrase.Lift, Phrase.Arena],
+            7 => [
+                Phrase.Pier, Phrase.Pair, Phrase.Chase, Phrase.Straight,
+                Phrase.Ramp, Phrase.Pier, Phrase.Lift, Phrase.Pier,
+                Phrase.Chase, Phrase.Surge, Phrase.Pier, Phrase.Pair,
+                Phrase.Mill, Phrase.Pier, Phrase.Straight, Phrase.Dive,
+                Phrase.Gauntlet, Phrase.Pier, Phrase.Lift, Phrase.Arena],
+            8 => [
+                Phrase.Pair, Phrase.Pier, Phrase.Chase, Phrase.Mill,
+                Phrase.Lift, Phrase.Pier, Phrase.Straight, Phrase.Pier,
+                Phrase.Mill, Phrase.Chase, Phrase.Gauntlet, Phrase.Pier,
+                Phrase.Pair, Phrase.Surge, Phrase.Pier, Phrase.Lift,
+                Phrase.Chase, Phrase.Pier, Phrase.Ramp, Phrase.Arena],
+            // Frostlinjen
+            9 => [
+                Phrase.Straight, Phrase.Floe, Phrase.Steps, Phrase.Dive,
+                Phrase.Chase, Phrase.Pair, Phrase.Floe, Phrase.Steps,
+                Phrase.Floe, Phrase.Steps, Phrase.Straight, Phrase.Lift,
+                Phrase.Dive, Phrase.Floe, Phrase.Steps, Phrase.Floe,
+                Phrase.Pair, Phrase.Ramp, Phrase.Floe, Phrase.Arena],
+            10 => [
+                Phrase.Chase, Phrase.Floe, Phrase.Steps, Phrase.Straight,
+                Phrase.Floe, Phrase.Surge, Phrase.Chase, Phrase.Floe,
+                Phrase.Ramp, Phrase.Floe, Phrase.Steps, Phrase.Lift,
+                Phrase.Floe, Phrase.Surge, Phrase.Dive, Phrase.Straight,
+                Phrase.Steps, Phrase.Floe, Phrase.Ramp, Phrase.Arena],
+            11 => [
+                Phrase.Floe, Phrase.Steps, Phrase.Pair, Phrase.Floe,
+                Phrase.Dive, Phrase.Ramp, Phrase.Floe, Phrase.Steps,
+                Phrase.Floe, Phrase.Mill, Phrase.Lift, Phrase.Floe,
+                Phrase.Surge, Phrase.Pair, Phrase.Floe, Phrase.Steps,
+                Phrase.Ramp, Phrase.Floe, Phrase.Gauntlet, Phrase.Arena],
+            12 => [
+                Phrase.Pair, Phrase.Floe, Phrase.Chase, Phrase.Steps,
+                Phrase.Gauntlet, Phrase.Floe, Phrase.Surge, Phrase.Floe,
+                Phrase.Mill, Phrase.Steps, Phrase.Floe, Phrase.Ramp,
+                Phrase.Floe, Phrase.Chase, Phrase.Pair, Phrase.Lift,
+                Phrase.Gauntlet, Phrase.Floe, Phrase.Ramp, Phrase.Arena],
+            // Magmagruvan
+            13 => [
+                Phrase.Straight, Phrase.Vent, Phrase.Ramp, Phrase.Chase,
+                Phrase.Vent, Phrase.Mill, Phrase.Vent, Phrase.Lift,
+                Phrase.Chase, Phrase.Pier, Phrase.Vent, Phrase.Mill,
+                Phrase.Mill, Phrase.Vent, Phrase.Dive, Phrase.Vent,
+                Phrase.Gauntlet, Phrase.Ramp, Phrase.Vent, Phrase.Arena],
+            14 => [
+                Phrase.Chase, Phrase.Vent, Phrase.Straight, Phrase.Dive,
+                Phrase.Vent, Phrase.Surge, Phrase.Lift, Phrase.Vent,
+                Phrase.Mill, Phrase.Vent, Phrase.Chase, Phrase.Gauntlet,
+                Phrase.Ramp, Phrase.Vent, Phrase.Vent, Phrase.Mill,
+                Phrase.Dive, Phrase.Vent, Phrase.Lift, Phrase.Arena],
+            15 => [
+                Phrase.Vent, Phrase.Chase, Phrase.Straight, Phrase.Vent,
+                Phrase.Ramp, Phrase.Mill, Phrase.Vent, Phrase.Gauntlet,
+                Phrase.Pair, Phrase.Vent, Phrase.Mill, Phrase.Vent,
+                Phrase.Vent, Phrase.Lift, Phrase.Chase, Phrase.Mill,
+                Phrase.Gauntlet, Phrase.Surge, Phrase.Ramp, Phrase.Arena],
+            16 => [
+                Phrase.Ramp, Phrase.Vent, Phrase.Gauntlet, Phrase.Mill,
+                Phrase.Vent, Phrase.Vent, Phrase.Chase, Phrase.Pier,
+                Phrase.Mill, Phrase.Gauntlet, Phrase.Vent, Phrase.Lift,
+                Phrase.Pair, Phrase.Vent, Phrase.Steps, Phrase.Mill,
+                Phrase.Vent, Phrase.Gauntlet, Phrase.Lift, Phrase.Arena],
+            // Himmelstaden
+            17 => [
+                Phrase.Straight, Phrase.Cloud, Phrase.Chase, Phrase.Dive,
+                Phrase.Cloud, Phrase.Ramp, Phrase.Lift, Phrase.Cloud,
+                Phrase.Pier, Phrase.Surge, Phrase.Cloud, Phrase.Chase,
+                Phrase.Cloud, Phrase.Chase, Phrase.Ramp, Phrase.Cloud,
+                Phrase.Gauntlet, Phrase.Lift, Phrase.Cloud, Phrase.Arena],
+            18 => [
+                Phrase.Cloud, Phrase.Chase, Phrase.Lift, Phrase.Surge,
+                Phrase.Cloud, Phrase.Ramp, Phrase.Cloud, Phrase.Pier,
+                Phrase.Straight, Phrase.Chase, Phrase.Surge, Phrase.Cloud,
+                Phrase.Ramp, Phrase.Cloud, Phrase.Gauntlet, Phrase.Cloud,
+                Phrase.Surge, Phrase.Cloud, Phrase.Ramp, Phrase.Arena],
+            19 => [
+                Phrase.Chase, Phrase.Cloud, Phrase.Pair, Phrase.Steps,
+                Phrase.Cloud, Phrase.Lift, Phrase.Straight, Phrase.Cloud,
+                Phrase.Pier, Phrase.Cloud, Phrase.Chase, Phrase.Surge,
+                Phrase.Cloud, Phrase.Floe, Phrase.Cloud, Phrase.Pair,
+                Phrase.Ramp, Phrase.Surge, Phrase.Cloud, Phrase.Arena],
+            20 => [
+                Phrase.Pair, Phrase.Cloud, Phrase.Chase, Phrase.Ramp,
+                Phrase.Cloud, Phrase.Gauntlet, Phrase.Lift, Phrase.Cloud,
+                Phrase.Chase, Phrase.Cloud, Phrase.Cloud, Phrase.Surge,
+                Phrase.Tower, Phrase.Cloud, Phrase.Ramp, Phrase.Gauntlet,
+                Phrase.Surge, Phrase.Lift, Phrase.Cloud, Phrase.Arena],
+            // Åskcitadellet
+            21 => [
+                Phrase.Straight, Phrase.Tower, Phrase.Chase, Phrase.Ramp,
+                Phrase.Tower, Phrase.Floe, Phrase.Vent, Phrase.Tower,
+                Phrase.Pair, Phrase.Pier, Phrase.Tower, Phrase.Cloud,
+                Phrase.Gauntlet, Phrase.Tower, Phrase.Ramp, Phrase.Tower,
+                Phrase.Surge, Phrase.Lift, Phrase.Tower, Phrase.Arena],
+            22 => [
+                Phrase.Chase, Phrase.Tower, Phrase.Surge, Phrase.Cloud,
+                Phrase.Ramp, Phrase.Pier, Phrase.Tower, Phrase.Gauntlet,
+                Phrase.Cloud, Phrase.Tower, Phrase.Lift, Phrase.Surge,
+                Phrase.Chase, Phrase.Tower, Phrase.Floe, Phrase.Tower,
+                Phrase.Gauntlet, Phrase.Lift, Phrase.Ramp, Phrase.Arena],
+            23 => [
+                Phrase.Tower, Phrase.Floe, Phrase.Gauntlet, Phrase.Pair,
+                Phrase.Cloud, Phrase.Tower, Phrase.Mill, Phrase.Pair,
+                Phrase.Chase, Phrase.Tower, Phrase.Vent, Phrase.Tower,
+                Phrase.Tower, Phrase.Pair, Phrase.Ramp, Phrase.Gauntlet,
+                Phrase.Vent, Phrase.Surge, Phrase.Tower, Phrase.Arena],
+            24 => [
+                Phrase.Tower, Phrase.Ramp, Phrase.Chase, Phrase.Pier,
+                Phrase.Floe, Phrase.Vent, Phrase.Tower, Phrase.Cloud,
+                Phrase.Tower, Phrase.Gauntlet, Phrase.Mill, Phrase.Lift,
+                Phrase.Surge, Phrase.Cloud, Phrase.Ramp, Phrase.Tower,
+                Phrase.Gauntlet, Phrase.Tower, Phrase.Vent, Phrase.Arena],
             _ => throw new ArgumentOutOfRangeException(nameof(level))
         };
         return order.SelectMany(PhraseCars).ToArray();
@@ -145,11 +295,20 @@ public sealed class Run
         for(int i=0;i<cars.Length;i++)
         {
             var (width,y,gap,lift) = cars[i];
-            roofs[i] = new(x, x+width, Height-y, lift, i%4==1 ? 2.8 : 3.6, OneWay:true);
+            double frequency = Chapter switch
+            {
+                2 => 1.65, // neighbouring pontoons ride the same tide
+                3 => 4.1,
+                4 => 2.4,
+                5 => i%2==0 ? 2.1 : 3.2,
+                6 => 2.4+.4*(i%4),
+                _ => i%4==1 ? 2.8 : 3.6
+            };
+            roofs[i] = new(x, x+width, Height-y, lift, frequency, OneWay:true);
             x += width + gap;
         }
         Exit = shortCourse ? 3980 : x-160;
-        flagCars = shortCourse ? [2] : level==4 ? [24,52,78] : [20,40,60];
+        flagCars = shortCourse ? [2] : Finale ? [24,52,78] : [20,40,60];
         checkpoints = flagCars.Select(i => (int)roofs[i].Left+90).ToArray();
         int[] starts = shortCourse ? [0] : level==1 ? [0,12,27,47,67] : [0,16,32,48,64];
         sections = starts.Select(i=>(int)roofs[i].Left).ToArray();
@@ -160,6 +319,13 @@ public sealed class Run
             3 => [6,17,31,44,57,66,73],
             _ => [4,15,20,30,38,49,57,67]
         };
+        if(Chapter>1)
+        {
+            int stride = Stage==2 || Chapter==5 ? 4 : 8;
+            // Straight runs have a flush first coupling. Move its beacon to the next edge.
+            rings = Enumerable.Range(1,72/stride).Select(i=>i*stride)
+                .Select(i=>cars[i].Gap==0 ? i+1 : i).ToArray();
+        }
         if(!shortCourse)
             boosts = rings.Select(i=>new Boost((int)roofs[i].Right-90, cars[i].Y-210)).ToArray();
         arcs = level switch
@@ -175,12 +341,20 @@ public sealed class Run
             4 => [2,6,9,15,23,31,32,35,39,44,47,52,60,67,71],
             _ => []
         };
+        if(Chapter>1)
+        {
+            int pulseStep = Stage==3 ? 2 : Chapter is 3 or 4 or 6 ? 3 : 5;
+            arcs = Enumerable.Range(4,73).Where(i=>(i+level)%pulseStep==0 && cars[i].Gap>0).ToArray();
+            int pressStep = Chapter switch { 2=>5, 3=>11, 4=>5, 5=>12, _=>6 };
+            presses = Enumerable.Range(5,71).Where(i=>(i+Stage)%pressStep==0)
+                .Except(rings).Except(flagCars).Where(i=>i%4!=3).ToArray();
+        }
         // Feed the motor foot-point bounds, allowing 10 px for the boot at either edge.
         var surfaces = roofs.Select(r => r with {Left=r.Left-10, Right=r.Right+10}).ToArray();
         supports = surfaces.Select(r => r with {Left=r.Left-Extension, Right=r.Right+Extension}).ToArray();
         body = new(new Motion(390, 3600, 4700, 1800, 710, CoyoteTime, .14, AirJumps: 1),
             surfaces.Concat(supports).Append(new Platform(-100, 18, 2000)).Append(new Platform(Exit+40, Exit+300, 2000)),
-            120, Height-430, baseline:null);
+            120, roofs[0].Height, baseline:null);
         enemies = Spawn();
         // Respawn always recreates the same formation. Cache the car under each enemy.
         enemyRoofs = enemies.Select(e=>roofs.Single(r=>e.Home>=r.Left && e.Home<r.Right)).ToArray();
@@ -191,7 +365,8 @@ public sealed class Run
             1 => [(325,400),((int)roofs[32].Right+55,250),((int)roofs[71].Right+50,245)],
             2 => [AboveGap(7),AboveGap(38),AboveGap(64)],
             3 => [AboveGap(11),AboveGap(36),AboveGap(68)],
-            _ => [AboveGap(8),AboveGap(41),AboveGap(72)]
+            4 => [AboveGap(8),AboveGap(41),AboveGap(72)],
+            _ => [AboveGap(7+4*(Stage%3)),AboveGap(35+4*(Chapter%3)),AboveGap(63+4*(level%3))]
         };
     }
 
@@ -316,7 +491,7 @@ public sealed class Run
         };
     }
 
-    bool IsBoss(int i) => level == 4 && i == enemies.Length-1;
+    bool IsBoss(int i) => Finale && i == enemies.Length-1;
     double Y(int i) => Height-enemyRoofs[i].HeightAt(body.Time)-enemies[i].Elevation(time);
     public readonly record struct Trap(string Kind, double X, double Y, double W, double H, bool Active, bool Warning);
 
@@ -329,7 +504,8 @@ public sealed class Run
             {
                 var roof=roofs[i];
                 if(Math.Abs(body.X-roof.Right)>1200) continue;
-                var pulse=HazardMotion.Pulse((time+i*.31)%2.8/2.8,.28,.30);
+                double period = Chapter switch { 2=>3.2, 3=>2.45, 4=>3.4, 5=>2.6, 6=>2.35, _=>2.8 };
+                var pulse=HazardMotion.Pulse((time+i*.31)%period/period,.28,.30);
                 (traps??=[]).Add(new("arc",roof.Right+14,Height-roof.HeightAt(body.Time)-33,48,66,pulse.Active,pulse.Warning));
             }
             foreach(int i in presses)
@@ -337,7 +513,7 @@ public sealed class Run
                 var roof=roofs[i];
                 double x=(roof.Left+roof.Right)/2;
                 if(Math.Abs(body.X-x)>1200)continue;
-                double cycle=2.6+.2*(i%3);
+                double cycle=Chapter switch { 2=>3.4, 4=>2.35, 6=>2.5+.15*(i%3), _=>2.6+.2*(i%3) };
                 double phase=((time+.71*i)%cycle)/cycle;
                 double y=80+(Height-roof.HeightAt(body.Time)-117)*HazardMotion.Crusher(phase);
                 (traps??=[]).Add(new("press",x,y,98,74,true,phase>=.80));
@@ -476,7 +652,7 @@ public sealed class Run
             if (e.State==EnemyState.Attack && new MeleeAttack(e.Pattern.Reach,12,52).Hits(-dx,-offset,e.Face))
                 Damage(sourceX:e.X);
         }
-        if (body.X>=Exit && (level!=4 || enemies[^1].Hp==0) && health.Points>0)
+        if (body.X>=Exit && (!Finale || enemies[^1].Hp==0) && health.Points>0)
         {
             mode = "won";
             sounds.Add("win");

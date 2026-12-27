@@ -16,7 +16,7 @@ main[data-mode=map] > :is(#panel,#tools,aside,nav){display:none}
 #route-map .route-lines{position:absolute;inset:0;z-index:-1}
 .route-title{position:absolute;left:13%;top:5%;transform:rotate(-2deg) skewX(-9deg)}
 .route-title b{display:inline-block;background:#ff1c69;padding:.32em .85em;font-size:1.55cqw;letter-spacing:.17em}
-.route-title div{font:italic 1000 4cqw/1 'Arial Black',Arial,sans-serif;letter-spacing:-.05em;-webkit-text-stroke:.13em #0a031a;paint-order:stroke;text-shadow:.05em .07em #ff922b,.09em .13em #ff115e}
+.route-title div{font:italic 1000 3.32cqw/1 'Arial Black',Arial,sans-serif;letter-spacing:-.05em;-webkit-text-stroke:.13em #0a031a;paint-order:stroke;text-shadow:.05em .07em #ff922b,.09em .13em #ff115e}
 #route-map #map-back,#route-map #map-start,.route-total{
   position:absolute;display:flex;align-items:center;justify-content:center;gap:1cqw;
   border:.38cqw solid #0b0320;box-shadow:0 .45cqw #0b0320,.4cqw .8cqw #f2196b;
@@ -68,9 +68,13 @@ main[data-mode=map] > :is(#panel,#tools,aside,nav){display:none}
  .route-stop[aria-current]::before{animation:map-bob .6s ease-in-out infinite alternate}
  @keyframes map-bob{to{translate:0 .6cqw}}
 }
-.route-port{
-  position:absolute;right:5.5%;bottom:22%;text-align:center;
-  padding:.55cqw 1cqw .8cqw;background:#120522df;transform:skewX(-7deg);
-  font:italic 900 1.65cqw/1 Arial,sans-serif;letter-spacing:.1em;color:var(--cyan);
+.chapter-tabs{position:absolute;display:flex;gap:.88cqw;right:21%;top:4.7%}
+#route-map .chapter-tabs button{
+  width:4.7cqw;height:5.2cqw;transform:skewX(-9deg);
+  background:#0b0826;color:white;font:900 2.5cqw Arial;
+  border:.23cqw solid var(--tone);box-shadow:.23cqw .33cqw #090622;
 }
-#route-map .route-port svg{width:15cqw;display:block;margin-bottom:.6cqw}
+#route-map .chapter-tabs button:disabled{background:#211334;color:#ab9dbf;border-color:#514461}
+#route-map .chapter-tabs button[aria-pressed=true]{color:#15071d;background:var(--tone);box-shadow:0 0 1.4cqw var(--tone)}
+#route-map .route-lines{background:linear-gradient(transparent 8%,color-mix(in srgb,var(--tone) 25%,transparent) 70%,transparent)}
+#route-map .route-pulse{stroke:var(--tone)}

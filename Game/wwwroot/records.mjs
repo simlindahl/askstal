@@ -1,6 +1,16 @@
-export const stages=['Uppvaknandet','Full fart','Kortslutning','Järnjätten'];
+export const chapters=['Stormexpressen','Neonhamnen','Frostlinjen','Magmagruvan','Himmelstaden','Åskcitadellet'];
+export const stages=[
+  'Uppvaknandet','Full fart','Kortslutning','Järnjätten',
+  'Nattkajen','Kranjakten','Djupström','Kraken',
+  'Norrsken','Isdrift','Polarpuls','Frostkäften',
+  'Nedstigningen','Glödspåret','Lavaregn','Smältaren',
+  'Molnbryggan','Jetströmmen','Luftduellen','Vindfursten',
+  'Stormporten','Tornrusning','Svart blixt','Stormkungen'
+];
+export const chapterIndex=level=>Math.floor((level-1)/4);
+export const number=level=>(chapterIndex(level)+1)+'–'+((level-1)%4+1);
 const prefix='askstal.stormexpressen.v';
-const version=3;
+const version=4;
 const key=prefix+version;
 export function clock(cs){
   if(cs==null)return '–:––,––';
@@ -24,13 +34,14 @@ export function readProgress(){
   }
   const best=stages.map((_,i)=>time(data?.best?.[i]));
   const first=best.indexOf(null);
-  const completed=first<0?4:first+1;
-  const unlocked=Number.isInteger(data?.unlocked)?Math.min(4,Math.max(completed,data.unlocked)):completed;
-  const chapterComplete=!!best[3] || data?.chapterComplete===true;
-  const gears=best.map((t,i)=>t||i+1<unlocked||chapterComplete?(data?.gears?.[i]&7):0);
+  const completed=first<0?stages.length:first+1;
+  const previousLimit=source<4?4:stages.length;
+  const saved=Number.isInteger(data?.unlocked)?Math.min(previousLimit,data.unlocked):1;
+  const unlocked=Math.max(completed,saved,data?.chapterComplete===true?5:1);
+  const gears=best.map((t,i)=>t||i+1<unlocked?(data?.gears?.[i]&7):0);
   if(source<3)best.fill(null,source===2?1:0);
   const splits=best.map((t,i)=>t?checkpoints(data?.splits?.[i]):null);
-  return {best,gears,splits,unlocked,chapterComplete};
+  return {best,gears,splits,unlocked};
 }
 export function finish(progress,level,cs,mask,split){
   const i=level-1;
@@ -41,8 +52,7 @@ export function finish(progress,level,cs,mask,split){
     progress.splits[i]=checkpoints(split);
   }
   progress.gears[i]|=mask&7;
-  progress.unlocked=Math.min(4,Math.max(progress.unlocked,level+1));
-  if(level===4)progress.chapterComplete=true;
+  progress.unlocked=Math.min(stages.length,Math.max(progress.unlocked,level+1));
   let saved=true;
   try{localStorage.setItem(key,JSON.stringify(progress))}catch{saved=false}
   return {previous,record,saved};

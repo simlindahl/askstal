@@ -4,7 +4,7 @@
   width:auto;aspect-ratio:auto;padding:1.15cqw 1.8cqw;min-height:4.7cqw;
   border-radius:.4cqw;box-shadow:.35cqw .38cqw #070214;white-space:nowrap
 }
-#panel [hidden],#panel #again[hidden],#panel #next[hidden]{display:none}
+#panel [hidden],#panel #routes[hidden],#panel #again[hidden],#panel #next[hidden]{display:none}
 #panel #routes{position:absolute;left:2.4%;bottom:4%;display:flex;gap:.65cqw}
 #routes svg{width:2.8cqw}
 #panel .options{position:absolute;right:2.5%;bottom:4%;display:flex;gap:1.6cqw}
@@ -35,3 +35,12 @@
 @media(any-pointer:coarse){#panel .side,#again,#next{min-height:5.7cqw;font-size:2.3cqw}}
 @media(max-width:600px){#track{right:23%!important}#track b{font-size:1.85cqw}#track span{font-size:1.2cqw}#tools button{width:7cqw}#panel .options{bottom:1.5%}}
 @media(prefers-reduced-motion:reduce){#panel,#split,#intro{animation:none!important}}
+#boss-name{display:none}
+[data-mode=run] #boss-name:not(:empty){display:block;position:absolute;top:3.85%;left:50%;transform:translateX(-50%);white-space:pre;font:900 1.8cqw/1.1 monospace;color:white;pointer-events:none}
+[data-mode=won] #heading{max-width:96%;text-align:center}
+[data-mode=won].champion #panel{
+  background:radial-gradient(ellipse at 50% 32%,#ffb11b28,transparent 58%),
+    repeating-conic-gradient(from 6deg at 50% 33%,#361444ce 0deg 7deg,#130624e8 7deg 17deg);
+}
+.champion #chapter{color:var(--gold);letter-spacing:.15em}
+.champion #heading{filter:drop-shadow(0 0 1.4cqw #ffa32d75)}

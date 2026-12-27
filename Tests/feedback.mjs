@@ -48,3 +48,6 @@ assert.deepEqual(labels,[]);
 hud(ctx,arena,0);
 hud(ctx,{...arena,foes:[]},0);
 assert.deepEqual(labels,['JÄRNJÄTTEN   /   FAS 1','TILL LOKET  →']);
+for(let n=5;n<=24;n++){
+  assert.equal(inArena({...arena,level:n}),n%4===0);
+}
