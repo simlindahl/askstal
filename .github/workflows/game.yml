@@ -35,6 +35,8 @@ jobs:
       - run: dotnet run --project Tests -c Release
       - run: dotnet publish Game -c Release -o dist -p:CompressionEnabled=false
       - run: node vendor/playkit/tools/offline.mjs dist/wwwroot Åskstål
+      - name: Add standalone benchmark outside the game offline cache
+        run: install -D -m 644 labs/renderlab/index.html dist/wwwroot/renderlab/index.html
       - name: Test controls and offline play
         run: |
           npm install --no-save playwright@1.56.1
@@ -78,3 +80,33 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ needs.verify.outputs.pages_name }}
+
+      - name: Verify live render lab on a tablet viewport
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          npm install --no-save playwright@1.56.1
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+            try {
+              const page=await browser.newPage({viewport:{width:1024,height:600},hasTouch:true});
+              const errors=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              const url=process.env.SITE.replace(/\/$/,'')+'/renderlab/';
+              console.log(url);
+              await page.goto(url,{waitUntil:'domcontentloaded'});
+              await page.tap('#toggle');
+              await page.tap('#b');
+              await page.selectOption('#scene',{index:2});
+              await page.waitForSelector('#cb:visible');
+              await page.tap('#a');
+              await page.waitForSelector('#ca:visible');
+              await page.tap('#test');
+              await page.waitForFunction(()=>/^Canvas .*ms.*PixiJS .*ms/.test(document.querySelector('output').textContent),null,{timeout:120000});
+              console.log(await page.locator('output').innerText());
+              if(errors.length)throw Error(errors.join('\n'));
+            } finally {await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
