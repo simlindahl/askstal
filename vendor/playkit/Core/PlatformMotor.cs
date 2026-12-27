@@ -111,9 +111,11 @@ public sealed class PlatformMotor
         if (!double.IsFinite(axis)) throw new ArgumentOutOfRangeException(nameof(axis));
         pressed |= jumpPressed;
         pendingTicks += Math.Min(dtSeconds, .1) * Hz;
-        while (pendingTicks >= 1)
+        // Some frame periods (72 and 144 Hz) sum to just under a full tick.
+        const double tickTolerance = 1e-10;
+        while (pendingTicks >= 1 - tickTolerance)
         {
-            pendingTicks--;
+            pendingTicks = Math.Max(0, pendingTicks - 1);
             Tick(Math.Clamp(axis, -1, 1));
         }
     }

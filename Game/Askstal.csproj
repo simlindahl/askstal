@@ -5,9 +5,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../vendor/playkit/Core/PlayKit.Core.csproj" />
+    <PackageReference Include="PlayKit.Core" Version="[1.0.0]" Condition="'$(UsePlayKitPackages)' == 'true'" />
+    <ProjectReference Condition="'$(UsePlayKitPackages)' != 'true'" Include="../vendor/playkit/Core/PlayKit.Core.csproj" />
+    <PackageReference Include="PlayKit.Web" Version="[1.0.0]" Condition="'$(UsePlayKitPackages)' == 'true'" />
     <TrimmerRootAssembly Include="Askstal" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
   </ItemGroup>
-  <Import Project="../vendor/playkit/web/PlayKit.Web.targets" />
+  <Import Condition="'$(UsePlayKitPackages)' != 'true'" Project="../vendor/playkit/web/PlayKit.Web.targets" />
 </Project>

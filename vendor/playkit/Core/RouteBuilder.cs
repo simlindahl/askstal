@@ -33,4 +33,32 @@ public static class RouteBuilder
         }
         return result;
     }
+
+    /// <summary>Simulate a full rightward jump from rest after runUpTicks at 120 Hz.
+    /// Only the first landing counts. False does not rule out other routes or abilities.</summary>
+    public static bool CanLand(Motion motion, Section from, Section to, int runUpTicks,
+        double edgeMargin = 8, int maxFlightTicks = 360)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(runUpTicks);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxFlightTicks);
+        if (!double.IsFinite(edgeMargin) || edgeMargin < 0)
+            throw new ArgumentOutOfRangeException(nameof(edgeMargin));
+        var terrain = Build([from, to], double.MaxValue, double.MaxValue);
+        var motor = new PlatformMotor(motion, terrain, from.Left, from.Height, baseline: null);
+        const double dt = 1d / 120;
+        for (int i = 0; i < runUpTicks; i++)
+        {
+            motor.Advance(dt, 1, false);
+            if (!motor.Grounded || motor.X > from.Right) return false;
+        }
+        for (int i = 0; i < maxFlightTicks; i++)
+        {
+            motor.Advance(dt, 1, i == 0);
+            if (motor.Grounded)
+                return motor.Y == to.Height && motor.X >= to.Left + edgeMargin &&
+                       motor.X <= to.Right - edgeMargin;
+            if (motor.X > to.Right || (motor.Y < to.Height && motor.Vy <= 0)) return false;
+        }
+        return false;
+    }
 }

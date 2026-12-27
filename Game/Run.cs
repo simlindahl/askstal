@@ -220,7 +220,7 @@ public sealed class Run
         // A release trims upward momentum only once, never a damage launch.
         if (canCutJump && !held && body.Vy>0)
         {
-            body.Launch(body.Vy*.70);
+            body.Launch(body.Vy*.76);
             canCutJump = false;
         }
         double vy = body.Vy;
