@@ -230,7 +230,11 @@ export async function start(sim) {
       if(frame.events.includes('checkpoint')){
         split=elapsed();
         const target=progress.splits[level-1];
-        if(target)el('split').textContent=(split<=target?'−':'+')+clock(Math.abs(split-target));
+        if(target){
+          const delta=split-target;
+          el('split').textContent=delta===0?'LIKA!':(delta<0?'FÖRE  −':'EFTER  +')+clock(Math.abs(delta));
+          el('split').style.background=delta>0?'#ffcd37':'#53fff3';
+        }
       }
       if(frame.mode==='won'){
         wonAt=performance.now();
