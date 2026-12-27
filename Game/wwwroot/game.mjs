@@ -62,8 +62,25 @@ function hud(c,s,flag) {
   c.restore();
 }
 
-export function start(sim) {
-  const root=document.querySelector('main'), c=root.querySelector('canvas').getContext('2d');
+export async function start(sim) {
+  const root=document.querySelector('main'), canvas=root.querySelector('canvas');
+  let stage,c;
+  if(new URLSearchParams(location.search).get('renderer')==='canvas'){
+    c=canvas.getContext('2d');
+  }else{
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.onload=resolve;script.onerror=reject;
+      script.src=new URL('./pixi.min.js',import.meta.url);
+      document.head.appendChild(script);
+    });
+    const {createStage}=await import('./batch.mjs');
+    const image=new Image();
+    image.src=new URL('./atlas.png',import.meta.url);
+    const frames=await (await fetch(new URL('./atlas.json',import.meta.url))).json();
+    await image.decode();
+    stage=await createStage(canvas,image,frames);
+  }
   const go=root.querySelector('#go'), air=root.querySelector('#air');
   const step=(...args)=>sim.invokeMethod('Step',...args);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -159,11 +176,13 @@ export function start(sim) {
     },
     render(alpha){
       const title=root.dataset.mode==='title';
-      c.save();
       const view=current?interpolate(previous,current,alpha):frame;
-      draw(c,{...view,mode:root.dataset.mode,time:title?performance.now()/1000:view.time,events});
-      c.restore();
-      if(!title)hud(c,frame,flag);
+      const state={...view,mode:root.dataset.mode,time:title?performance.now()/1000:view.time,events};
+      if(stage)stage.paint(state,title?null:target=>hud(target,frame,flag));
+      else{
+        c.save();draw(c,state);c.restore();
+        if(!title)hud(c,frame,flag);
+      }
       if(events.length)effects.play(events);
       events=[];
     }
