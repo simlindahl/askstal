@@ -1,4 +1,4 @@
-import {createFeedback,rumble} from './feedback.mjs';
+import {createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
 import {createScore} from './score.mjs';
 import {draw} from './render.mjs';
 import {createInput} from './runtime/input.mjs';
@@ -126,12 +126,13 @@ export function start(sim) {
     pause:{keys:['Escape','KeyP'],buttons:[9]}
   }});
   show('title');
+  let previous, current;
   createLoop({
-    update(dt){
+    hz:simulationHz,
+    update(){
       const {held,pressed:edges}=input.sample();
       const mode=root.dataset.mode;
-      const tick=feedback.step(dt,edges,mode,requestPause);
-      if(!tick)return;
+      const tick=feedback.step(edges,requestPause);
       const pressed=tick.actions;
       const jump=pressed.has('jump');
       if(pressed.size)effects.unlock();
@@ -144,6 +145,8 @@ export function start(sim) {
       frame=step(tick.dt,Number(held.has('right'))-Number(held.has('left')),jump&&mode!=='pause',
         pressed.has('dash'),pressed.has('attack'),pause,held.has('jump'));
       feedback.update(frame,tick.dt);
+      previous=current;
+      current={...frame,...feedback.view()};
       if(!reduced.matches && frame.events.length)rumble(frame.events);
       if(mode==='lost'||mode==='won')flag=0;
       if(frame.events.includes('checkpoint'))flag=frame.time+1.4;
@@ -154,10 +157,11 @@ export function start(sim) {
       if(changed && mode===frame.mode)syncMusic();
       events.push(...frame.events);
     },
-    render(){
+    render(alpha){
       const title=root.dataset.mode==='title';
       c.save();
-      draw(c,{...frame,...feedback.view(),mode:root.dataset.mode,time:title?performance.now()/1000:frame.time,events});
+      const view=current?interpolate(previous,current,alpha):frame;
+      draw(c,{...view,mode:root.dataset.mode,time:title?performance.now()/1000:view.time,events});
       c.restore();
       if(!title)hud(c,frame,flag);
       if(events.length)effects.play(events);
