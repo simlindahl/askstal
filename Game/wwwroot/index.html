@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#141133">
 <title>Åskstål · Stormexpressen</title>
 <link rel="icon" href="icon.svg"><link rel="stylesheet" href="game.css">
+<audio id="music" src="./askjagaren.mp3" preload="auto" loop></audio>
 <main data-mode="loading">
 <canvas width="960" height="540" aria-label="Stormexpressen. Ta dig åt höger och besegra tågets väktare."></canvas>
 <section id="panel">
@@ -14,7 +15,7 @@
   <button id="go" data-action="jump"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M6 3L29 16L6 29Z"/></svg><span>SPELA</span></button>
 </section>
 <div id="tools">
-<button id="sound" aria-label="Ljudeffekter" aria-pressed="true"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 12H8L16 5V27L8 20H3Z"/><path class="on" d="M20 11Q25 16 20 21M24 7Q33 16 24 25"/><path class="off" d="M20 12L28 20M20 20L28 12"/></svg></button>
+<button id="sound" aria-label="Musik och ljudeffekter" aria-pressed="true"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M3 12H8L16 5V27L8 20H3Z"/><path class="on" d="M20 11Q25 16 20 21M24 7Q33 16 24 25"/><path class="off" d="M20 12L28 20M20 20L28 12"/></svg></button>
 <button data-action="pause" aria-label="Pausa eller fortsätt"><svg viewBox="0 0 32 32"><path stroke-width="6" d="M10 6V26M22 6V26"/></svg></button>
 </div>
 <nav aria-label="Styrning">

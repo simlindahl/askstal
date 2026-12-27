@@ -62,21 +62,41 @@ export function start(sim) {
   let frame=step(0,0,false,false,false,false), flag=0, events=[], requestPause=false;
   const effects=createEffects(cues);
   const sound=root.querySelector('#sound');
+  const music=document.querySelector('#music');
+  music.volume=.38;
+  function syncMusic(){
+    if(root.dataset.mode!=='run' || document.hidden || requestPause ||
+       sound.getAttribute('aria-pressed')!=='true'){
+      music.pause();
+    }else if(music.paused){
+      // A controller may start the game before the browser allows audio.
+      music.play().catch(error=>{
+        if(!['AbortError','NotAllowedError'].includes(error.name))console.warn(error);
+      });
+    }
+  }
+  function unlockAudio(){
+    effects.unlock();
+    syncMusic();
+  }
   function toggleSound(){
     const muted=sound.getAttribute('aria-pressed')==='true';
     sound.setAttribute('aria-pressed',String(!muted));
     effects.mute(muted);
     if(!muted)effects.unlock();
+    syncMusic();
   }
   sound.onclick=toggleSound;
   window.addEventListener('keydown',e=>{
     if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)toggleSound();
-    else effects.unlock();
+    else unlockAudio();
   });
-  root.addEventListener('pointerdown',effects.unlock);
+  root.addEventListener('pointerdown',unlockAudio);
   function show(mode) {
     if(mode===root.dataset.mode)return;
     root.dataset.mode=mode;
+    if(mode==='lost'||mode==='won')music.currentTime=0;
+    syncMusic();
     const run=mode==='run';
     (run?go:air).removeAttribute('data-action');
     (run?air:go).dataset.action='jump';
@@ -88,7 +108,10 @@ export function start(sim) {
       go.querySelector('span').textContent=action;
     }
   }
-  function suspend(){if(root.dataset.mode==='run')requestPause=true;}
+  function suspend(){
+    if(root.dataset.mode==='run')requestPause=true;
+    music.pause();
+  }
   window.addEventListener('blur',suspend);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
   const input=createInput({root,onDisconnect:suspend,bindings:{
