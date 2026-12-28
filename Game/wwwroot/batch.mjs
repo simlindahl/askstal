@@ -1,3 +1,4 @@
+import * as animation from './runtime/animation.mjs';
 import {draw} from './scene.mjs';
 
 // Atlas-only textures. Dynamic shapes share the Pixi vector batch.
@@ -51,6 +52,6 @@ export async function createStage(canvas,atlas,frames,batch=true){
  };
  return {app,paint(state,hud){
    ns=ng=0;shape=null;alpha=1;m=new PIXI.Matrix();app.stage.removeChildren();
-   draw(c,state);hud?.(c);app.render();return {sprites:ns,groups:ng}
+   draw(c,state,animation);hud?.(c);app.render();return {sprites:ns,groups:ng}
  }}
 }
