@@ -177,7 +177,7 @@ export async function start(sim) {
     intro.append(tip);
   }
   let section=1,captionUntil=0;
-  const elapsed=()=>Math.round(ticks*100/simulationHz);
+  const elapsed=()=>Math.round(ticks*10/simulationHz);
   const stageName=()=> number(level)+'  /  '+stages[level-1].toUpperCase();
   const map=createMap(root,begin,()=>show('title'));
   function openMap(){
@@ -188,7 +188,8 @@ export async function start(sim) {
   again.onclick=()=>begin(level);
   next.onclick=()=>level===stages.length?openMap():begin(level+1);
   function paintTime(){
-    timer.textContent=clock(elapsed());
+    const shown=clock(elapsed());
+    if(timer.textContent!==shown)timer.textContent=shown;
     const boss=inArena(frame) && frame.level>4 && frame.foes.find(f=>f.kind==='boss');
     el('boss-name').textContent=boss?stages[frame.level-1].toUpperCase()+'   /   FAS '+boss.phase:'';
     for(let i=0;i<3;i++)gears[i].classList.toggle('found',!!(frame.collected&(1<<i)));
@@ -199,8 +200,8 @@ export async function start(sim) {
       caption(section+' / 5   '+name.toUpperCase(),hint);
       captionUntil=ticks+simulationHz*1.65;
     }
-    el('intro').classList.toggle('active',!frame.challenges?.active && ticks<captionUntil && (split==null || elapsed()-split>=165));
-    el('split').classList.toggle('active',!frame.challenges?.active && split!=null && elapsed()-split<165 && el('split').textContent!=='');
+    el('intro').classList.toggle('active',!frame.challenges?.active && ticks<captionUntil && (split==null || elapsed()-split>=17));
+    el('split').classList.toggle('active',!frame.challenges?.active && split!=null && elapsed()-split<17 && el('split').textContent!=='');
   }
   function begin(n){
     if(n>progress.unlocked||n<1)return;

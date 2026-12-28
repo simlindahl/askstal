@@ -62,7 +62,7 @@ nav button{
   transform:none;isolation:isolate;color:#11041f;
 }
 nav [data-action=dash]{margin-left:auto;--paint:#39fff0}
-nav [data-action=attack]{--paint:#ff245e;color:white}
+nav [data-action=attack]{--paint:#dc1046;color:white}
 nav #air{--paint:#ffce24}
 nav button::before,nav button::after{
   content:"";position:absolute;inset:1%;z-index:-1;
@@ -78,8 +78,8 @@ nav button::after{
 }
 nav svg{width:63%;fill:currentColor;stroke:#fff9;stroke-width:1.6;paint-order:stroke;pointer-events:none}
 nav [data-action=attack] svg{stroke:var(--ink);stroke-width:4}
-nav button:active{transform:none;filter:brightness(1.24)}
-nav button:active::after,nav button:active svg{translate:0 4%}
+nav button:active{transform:none;filter:none}
+nav button:active::after,nav button:active svg{translate:0 6.5%}
 @media(any-pointer:coarse){
   body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   main{width:min(calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)),calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9))}

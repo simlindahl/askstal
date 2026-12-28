@@ -91,18 +91,18 @@ export function createMap(root,select,back){
     });
     let total=0;
     buttons.forEach((button,i)=>{
-      const j=page*4+i,cs=progress.best[j],mask=progress.gears[j];
+      const j=page*4+i,ds=progress.best[j],mask=progress.gears[j];
       const score=progress.points[j]||progress.practice[j];
       const rank=score?medal(score):'';
       const count=[0,1,2].filter(bit=>mask&(1<<bit)).length;
       total+=count;
       button.dataset.level=j+1;
       button.disabled=j>=progress.unlocked;
-      button.setAttribute('aria-label',stages[j]+', '+(button.disabled?'låst':(cs?'personbästa '+clock(cs):'inget rekord')+', '+count+' av 3 kugghjul'));
+      button.setAttribute('aria-label',stages[j]+', '+(button.disabled?'låst':(ds?'personbästa '+clock(ds):'inget rekord')+', '+count+' av 3 kugghjul'));
       button.innerHTML=`${score?`<span class="rank" data-rank="${rank}" aria-hidden="true">${rank==='Diamant'?'◆':'★'}</span>`:''}<span class="stop-emblem">${button.disabled?lock:i+1}</span>
         <span class="stop-badge">
           <span class="stop-gears">${[0,1,2].map(n=>`<span class="${mask&(1<<n)?'found':''}">${gear}</span>`).join('')}</span>
-          <span class="stop-time">${cs?trophy+clock(cs):progress.training[j]?'✚ '+clock(progress.training[j]):stages[j]}</span>
+          <span class="stop-time">${ds?trophy+clock(ds):progress.training[j]?'✚ '+clock(progress.training[j]):stages[j]}</span>
         </span>`;
     });
     map.querySelector('.route-total span').textContent=total+' / 12';

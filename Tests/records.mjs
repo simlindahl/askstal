@@ -13,7 +13,7 @@ try{
   const p=readProgress();
   assert.equal(p.unlocked,1);
   assert.throws(()=>finish(p,2,900,1,400));
-  assert.equal(clock(6012),'01:00,12');
+  assert.equal(clock(601),'01:00,1');
   assert.equal(finish(p,1,900,1,[200,450,700]).record,true);
   assert.equal(finish(p,1,950,2,[210,500,710]).record,false);
   assert.equal(finish(p,1,900,4,[220,475,730]).record,false);
@@ -46,11 +46,21 @@ try{
   assert.deepEqual(readProgress().splits[0],marks);
   assert.equal(store.get('askstal.stormexpressen.v1'),archive);
 
+  const legacy=JSON.stringify({best:[20995],splits:[[5014,10005,15002]],training:[20004],points:[9201]});
+  store.set('askstal.stormexpressen.v4',legacy);
+  store.delete('askstal.stormexpressen.v5');
+  const rounded=readProgress();
+  assert.equal(rounded.training[0],2000);
+  assert.equal(rounded.points[0],9201);
+  assert.equal(finish(rounded,1,2100,7,marks).record,false);
+  assert.deepEqual(readProgress().splits[0],[501,1001,1500]);
+  assert.equal(store.get('askstal.stormexpressen.v4'),legacy);
+  store.delete('askstal.stormexpressen.v4');
   const v2=JSON.stringify({best:[21000,1470,1800,2200],gears:[7,6,5,7],splits:[marks,670,800,910],unlocked:4});
   store.set('askstal.stormexpressen.v2',v2);
-  store.delete('askstal.stormexpressen.v4');
+  store.delete('askstal.stormexpressen.v5');
   const migrated=readProgress();
-  assert.deepEqual(firstChapter(migrated),{best:[21000,null,null,null],splits:[marks,null,null,null],
+  assert.deepEqual(firstChapter(migrated),{best:[2100,null,null,null],splits:[marks.map(x=>x/10),null,null,null],
     gears:[7,6,5,7],unlocked:5});
   for(const n of [2,3,4]){
     assert.equal(finish(migrated,n,20000+n,1,marks).record,true);
@@ -62,7 +72,7 @@ try{
     assert.equal(reloaded.unlocked,5);
   }
   assert.equal(store.get('askstal.stormexpressen.v2'),v2);
-  store.delete('askstal.stormexpressen.v4');
+  store.delete('askstal.stormexpressen.v5');
   const v3=JSON.stringify({best:[21000,21100,21200,21300],gears:[7,7,7,7],
     splits:[marks,marks,marks,marks],unlocked:4,chapterComplete:true});
   store.set('askstal.stormexpressen.v3',v3);
@@ -75,7 +85,7 @@ try{
   }
   const done=readProgress();
   assert.equal(done.unlocked,24);
-  assert.equal(done.best[3],21300);
+  assert.equal(done.best[3],2130);
   assert.equal(done.best[23],20124);
   assert.ok(done.gears.every(n=>n===7));
   assert.deepEqual(done.splits[23],marks);
@@ -85,18 +95,20 @@ try{
   else delete globalThis.localStorage;
 }
 
+assert.equal(clock(599),'00:59,9');
+assert.equal(clock(600),'01:00,0');
 import {scoreRun,medal} from '../Game/wwwroot/records.mjs';
-assert.deepEqual(scoreRun(1,18000,7,1,64000),{speed:4000,health:3000,gears:3000,total:10000,medal:'Diamant'});
+assert.deepEqual(scoreRun(1,1800,7,1,64000),{speed:4000,health:3000,gears:3000,total:10000,medal:'Diamant'});
 assert.deepEqual([5999,6000,8000,9500].map(medal),['Brons','Silver','Guld','Diamant']);
 {
   const p=readProgress();
-  const fast=finish(p,1,20000,1,[5000,10000,15000],{vitality:.4});
-  const careful=finish(p,1,22000,7,[5100,10500,15500]);
+  const fast=finish(p,1,2000,1,[500,1000,1500],{vitality:.4});
+  const careful=finish(p,1,2200,7,[510,1050,1550]);
   assert.ok(careful.pointRecord && !careful.record && careful.score.total>fast.score.total);
-  finish(p,1,16000,7,[4000,8000,12000],{assisted:true});
-  assert.equal(p.best[0],20000);
-  assert.deepEqual(p.splits[0],[5000,10000,15000]);
+  finish(p,1,1600,7,[400,800,1200],{assisted:true});
+  assert.equal(p.best[0],2000);
+  assert.deepEqual(p.splits[0],[500,1000,1500]);
   assert.equal(p.points[0],careful.score.total);
-  assert.equal(p.training[0],16000);
+  assert.equal(p.training[0],1600);
   assert.equal(p.practice[0],10000);
 }
