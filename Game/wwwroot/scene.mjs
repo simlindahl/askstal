@@ -579,7 +579,7 @@ function support(c,x,y,side,width,t){
   c.restore();
 }
 const carTextures={760:0,645:1,750:2,540:3,1030:4};
-function car(c,x,y,w,t,i,camera,gap,rim,chapter){
+function car(c,x,y,w,t,i,camera,gap,rim,chapter,sway){
   const left=camera-x-16, right=camera-x+960+16;
   c.save();c.translate(x,y);
   const axle=480-y, base=axle+8;
@@ -590,8 +590,8 @@ function car(c,x,y,w,t,i,camera,gap,rim,chapter){
   }
 
   if(gap>0){
-    line(c,ink,10,w-5,base-13,w+gap*.28,base-12,w+gap*.54,base-7,w+gap,base-13);
-    line(c,blue,1.4,w,base-16,w+gap*.28,base-15,w+gap*.54,base-10,w+gap,base-16);
+    line(c,ink,10,w-5,base-13,w+gap*.28,base-12,w+gap*.54,base-7+sway,w+gap,base-13);
+    line(c,blue,1.4,w,base-16,w+gap*.28,base-15,w+gap*.54,base-10+sway,w+gap,base-16);
   }
   c.tile('car'+i,0,0,w,base);
   if(chapter>1){
@@ -1195,12 +1195,15 @@ function feedback(c,s,scene,slow){
     scene.level=s.level;
     scene.hitId=scene.caption=scene.jumped=undefined;
     scene.impactForce=1;
-    scene.speedY=scene.scarf=0;
+    scene.speedY=scene.scarf=scene.arenaLight=0;scene.touchdown=null;
     scene.fx=[];scene.trail=[];scene.parry=-1;scene.shake=-1;
   }
   const dt=Math.max(0,Math.min(.1,t-scene.last));
   const strength=Math.min(1.35,.55+Math.max(0,scene.speedY??0)/1100);
-  if(events.includes('land'))scene.impactForce=strength;
+  if(events.includes('land')){
+    scene.impactForce=strength;
+    scene.touchdown={x:p.x,time:t};
+  }
   if(events.includes('jump')||events.includes('doubleJump'))scene.jumped=t;
   scene.speedY=p.vy;
   const scarfTarget=p.braking?-8:Math.max(-8,Math.min(8,-p.vy/95));
@@ -1243,7 +1246,7 @@ function feedback(c,s,scene,slow){
     c.translate(480+d*cos(age*58),270+d*sin(age*65));
     c.scale(1+d/260,1+d/260);c.translate(-480,-270);
   }
-  return {mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,(p.landing||0)/.12*(scene.impactForce??1)),
+  return {frameDt:dt,mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,(p.landing||0)/.12*(scene.impactForce??1)),
     victory:slow?1:Math.min(1,(s.celebration??1)/.85),scarf:scene.scarf,
     takeOff:slow?0:Math.max(0,1-(t-(scene.jumped??-1))/.09),
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};
@@ -1343,6 +1346,15 @@ export function draw(ctx,state){
   }
   const motion=feedback(c,s,scene,slow);
   const palette=chapter>1?landscape(c,slow?0:t,v,s.camera,level,s.sections,chapter):storm(c,slow?0:t,v,scene,s.camera,level,s.sections);
+  const boss=s.level%4===0 && p.x>=s.exit-870 && s.foes.find(e=>e.kind==='boss');
+  const focus=boss?1:0;
+  scene.arenaLight=slow?focus:scene.arenaLight+(focus-scene.arenaLight)*Math.min(1,motion.frameDt*5);
+  if(scene.arenaLight>.01){
+    c.save();c.globalAlpha=scene.arenaLight;
+    box(c,'#06021a22',0,0,960,540);
+    if(boss)glow(c,boss.x-s.camera,boss.y-65,220,'#70ffff44');
+    c.restore();
+  }
   c.translate(-s.camera,0);
   if(s.mode==='won' && !slow && s.celebration<1){
     const bolt=[p.x-76,-32,p.x-8,p.y*.4,p.x-46,p.y*.4-8,p.x,p.y-70];
@@ -1360,7 +1372,21 @@ export function draw(ctx,state){
       support(c,x+w,y,1,s.extension,t);
     }
     const gap=s.platforms[i+1]?s.platforms[i+1][0]-x-w:0;
-    if(x<s.camera+1100 && x+w+gap>s.camera-100)car(c,x,y,w,t,carTextures[w]??0,s.camera,gap,palette.rim,chapter);
+    if(x>=s.camera+1100 || x+w+gap<=s.camera-100)return;
+    const touch=scene.touchdown,age=touch?t-touch.time:1;
+    const local=!slow && age>=0 && age<.6 && touch.x>=x && touch.x<=x+w;
+    const sway=local?4*sin(age*23)*Math.exp(-age*5):0;
+    car(c,x,y,w,t,carTextures[w]??0,s.camera,gap,palette.rim,chapter,sway);
+    if(local && age<.32){
+      const u=age/.32,r=12+36*u;
+      c.save();c.globalAlpha=(1-u)*Math.min(1,scene.impactForce);
+      for(const d of [-1,1]){
+        const end=Math.min(r,d<0?touch.x-x:x+w-touch.x);
+        if(end>r*.5)line(c,'#85fffddd',2,touch.x+d*r*.5,y+4,touch.x+d*end,y+4);
+      }
+      glow(c,touch.x,y+24,45,'#57fcff99');
+      c.restore();
+    }
   });
   // A short contact shadow and reflected blade light stay on the wet roof.
   for(const [x,y,w] of s.platforms){
@@ -1371,6 +1397,7 @@ export function draw(ctx,state){
     c.save();
     c.globalAlpha=Math.max(0,1-Math.max(0,height)/125);
     c.tile('halo',p.x-spread,y-16,2*spread,35,p.swing>0?'#29fffcc7':'#47e8ff68');
+    if(!slow && (p.dash>0 || p.swing>0))glow(c,p.x,y+20,45,p.dash>0?'#57fcff99':'#57fcff66');
     const shade=Math.min(39,spread);
     c.tile('halo',p.x-shade,y-4,2*shade,13,'#05011aff');
     c.restore();

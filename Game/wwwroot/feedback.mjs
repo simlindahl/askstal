@@ -100,3 +100,9 @@ export function createMix(cues){
     });
   }};
 }
+
+// Keep warning volume independent of distance. Only projectiles recede.
+export function spatialCue(key,dx){
+  const direction=Math.max(-1,Math.min(1,dx/400));
+  return {pan:.32*direction,gain:key==='warn'?1:10**(-Math.abs(direction)/10)};
+}

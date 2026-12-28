@@ -591,6 +591,12 @@ public sealed partial class Run
     }
 
     readonly List<Shot> shots = [];
+    double? warningDx, shotDx;
+    void EnemySound(string cue, double dx, ref double? nearest)
+    {
+        sounds.Add(cue);
+        if (!nearest.HasValue || Math.Abs(dx)<Math.Abs(nearest.Value)) nearest=dx;
+    }
     readonly List<string> sounds = [];
     Fighter[] enemies;
     Battery health;
@@ -606,6 +612,7 @@ public sealed partial class Run
     {
         if (!double.IsFinite(dt) || dt < 0) throw new ArgumentOutOfRangeException(nameof(dt));
         sounds.Clear();
+        warningDx=shotDx=null;
         impact = null;
         if (mode is "won" or "lost")
         {
@@ -652,7 +659,7 @@ public sealed partial class Run
             collected, gears=gearSpots.Select((g,i)=>new{x=g.X,y=g.Y,taken=(collected & (1<<i))!=0}).ToArray(),
             zones=zones.ToArray(),help=helpTime,assist=assist>=first && assist<end ? assist-first : -1, extension=Extension, hazards=Traps(),
             shots=shots.Select(s=>new{x=s.X,y=s.Y,vx=s.Vx,vy=s.Vy}).ToArray(),
-            exit=Exit, checkpoint, checkpointX=checkpoints[Math.Min(checkpoint,checkpoints.Length-1)], events=sounds.ToArray()
+            exit=Exit, checkpoint, checkpointX=checkpoints[Math.Min(checkpoint,checkpoints.Length-1)], warningDx, shotDx, events=sounds.ToArray()
         };
     }
 
@@ -820,8 +827,8 @@ public sealed partial class Run
                 continue;
             }
             e.Advance(helpTime>0 && before==EnemyState.Windup?dt*.68:dt,body.X,offset,Y(i),shots);
-            if (before!=e.State && e.State==EnemyState.Windup) sounds.Add("warn");
-            if (shots.Count>count) sounds.Add("shot");
+            if (before!=e.State && e.State==EnemyState.Windup) EnemySound("warn",EnemyX(i)-body.X,ref warningDx);
+            if (shots.Count>count) EnemySound("shot",EnemyX(i)-body.X,ref shotDx);
             var dx = EnemyX(i)-body.X;
             if (swing>.06 && Blade.Hits(dx,offset,face))
             {

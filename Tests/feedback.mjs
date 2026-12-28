@@ -59,3 +59,9 @@ assert.deepEqual(mix.select(['warn','slash','land'],220),['warn','slashQuiet','l
 assert.deepEqual(mix.select(['gear','dash','land'],350),['gear','dashQuiet','landMedium']);
 assert.deepEqual(mix.select(['hit','land'],800),['hit','land']);
 assert.ok(Math.abs(mix.bank.hitQuiet[0][4]/bank.hit[0][4]-.708)<.001);
+
+import {spatialCue} from '../Game/wwwroot/feedback.mjs';
+assert.deepEqual(spatialCue('warn',-800),{pan:-.32,gain:1});
+assert.deepEqual(spatialCue('shot',0),{pan:0,gain:1});
+assert.equal(spatialCue('shot',510).pan,.32);
+assert.ok(Math.abs(spatialCue('shot',510).gain-.7943)<.001);
