@@ -126,3 +126,21 @@ import {bootPose} from '../Game/wwwroot/feedback.mjs';
   assert.equal(pose(24,-18).x,-18);
   assert.equal(pose(0,2).x,2);
 }
+
+import {combatCaption,recoilAt} from '../Game/wwwroot/feedback.mjs';
+for(const order of [['parry','hit','kill'],['hit','kill','parry']]){
+  let label;
+  for(const cue of order){
+    const word=combatCaption(label,cue,1);
+    if(word)label={word,born:1};
+  }
+  assert.equal(label.word,'KLANG!');
+  assert.equal(combatCaption(label,'hit',1.1),null);
+  assert.equal(combatCaption(label,'hit',1.2),'ZAP!');
+}
+assert.deepEqual(mix.select(['slash','slash'],0),['slashLow']);
+assert.equal(mix.bank.slashLow[0][1],480);
+assert.equal(mix.bank.slashHigh[0][1],520);
+assert.equal(recoilAt(0),0);
+assert.ok(recoilAt(.025)>.8);
+assert.equal(recoilAt(.15),0);

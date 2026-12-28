@@ -22,6 +22,7 @@ export function createFeedback(reduced) {
       }else{
         if(events.includes('bossKill') && !reduced.matches)slow=18;
         else if(!reduced.matches && (events.includes('parry')||events.includes('kill')))slow=Math.max(slow,2);
+        else if(!reduced.matches && events.includes("hit"))slow=Math.max(slow,1);
         // A small, damped follow instead of swinging the camera on reversal.
         const target=Math.max(0,Math.min((frame.exit??3980)-800,p.x-310+Math.min(0,p.vx)*.05));
         camera+=(target-camera)*(1-Math.exp(-dt*12));
@@ -91,11 +92,19 @@ export function createMix(cues){
   }
   const action=new Set(['slash','dash','hit','kill','shot','block']);
   for(const key of action)bank[key+'Quiet']=scale(key,10**(-3/20));
+  const swings=['slash','slashLow','slashHigh'];
+  for(const suffix of ['','Quiet']){
+    for(const [name,ratio] of [['slashLow',.96],['slashHigh',1.04]]){
+      bank[name+suffix]=bank['slash'+suffix].map(([wave,a,b,d,v])=>[wave,a*ratio,b*ratio,d,v]);
+    }
+  }
+  let swing=0;
   bank.landSoft=scale('land',.73);
   bank.landMedium=scale('land',.86);
   return {bank,select(events,vy){
     const priority=events.includes('warn')||events.includes('gear');
-    return events.map(key=>{
+    return [...new Set(events)].map(key=>{
+      if(key==='slash')return swings[swing++%3]+(priority?'Quiet':'');
       if(key==='land')return vy<300?'landSoft':vy<475?'landMedium':'land';
       return priority&&action.has(key)?key+'Quiet':key;
     });
@@ -206,4 +215,15 @@ export function bootPose(state,p,t,roof,phase,x,y){
   if(planted)y+=clamp(roof[1]-p.y,3);
   Object.assign(state,{time:t,base,local:local+state.offset,y,phase,roof:planted?roof[0]:null});
   return {x:state.local*p.face,y};
+}
+
+
+export function combatCaption(current,kind,time){
+  if(kind==='parry')return 'KLANG!';
+  if(current?.word==='KLANG!' && time-current.born<.16)return null;
+  return kind==='hit'?'ZAP!':'BOOM!';
+}
+
+export function recoilAt(age){
+  return Math.max(0,Math.min(1,age/.025)) * Math.max(0,1-age/.15);
 }

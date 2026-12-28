@@ -393,6 +393,7 @@ for(int level=1;level<=24;level++)
                 throw new Exception("Idling must not improve the health score");
             if(cues.Contains("bossKill")) slow=18;
             else if(cues.Contains("kill") || cues.Contains("parry")) slow=2;
+            else if(cues.Contains("hit")) slow=1;
             if(cues.Contains("fall")) throw new Exception($"Unexpected fall in {level} {route} after x={x:F0}, section {section}");
             if(cues.Contains("gear")) pickups++;
             bool flag=cues.Contains("checkpoint");
