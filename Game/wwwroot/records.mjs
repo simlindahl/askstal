@@ -60,9 +60,13 @@ export function scoreRun(level,seconds,mask,vitality,exit){
   const total=speed+health+gears;
   return {speed,health,gears,total,medal:medal(total)};
 }
+export function hasCompleted(progress,level){
+  return level<progress.unlocked||!!(progress.best[level-1]||progress.training[level-1]);
+}
 export function finish(progress,level,seconds,mask,split,{assisted=false,vitality=1,exit=64000}={}){
   const i=level-1;
   if(!time(seconds)||!Number.isInteger(level)||level<1||level>progress.unlocked)throw Error('Invalid finish');
+  const firstWin=!hasCompleted(progress,level);
   const times=assisted?progress.training:progress.best;
   const scores=assisted?progress.practice:progress.points;
   const score=scoreRun(level,seconds,mask,vitality,exit);
@@ -77,5 +81,5 @@ export function finish(progress,level,seconds,mask,split,{assisted=false,vitalit
   progress.unlocked=Math.min(stages.length,Math.max(progress.unlocked,level+1));
   let saved=true;
   try{localStorage.setItem(key,JSON.stringify(progress))}catch{saved=false}
-  return {previous,record,saved,score,oldPoints,pointRecord,assisted,best:times[i]};
+  return {firstWin,previous,record,saved,score,oldPoints,pointRecord,assisted,best:times[i]};
 }

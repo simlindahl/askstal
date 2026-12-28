@@ -8,7 +8,16 @@ export async function createStage(canvas,atlas,frames,batch=true){
  const textures=Object.fromEntries(Object.entries(frames).map(([id,f])=>[id,new PIXI.Texture({source,frame:new PIXI.Rectangle(...f)})]));
  const sprites=[],graphics=[],stack=[];
  let ns,ng,shape,m,alpha;
- const style=(hex)=>{let h=hex.slice(1);return {color:parseInt(h.slice(0,6),16),alpha:alpha*(h.length===8?parseInt(h.slice(6),16)/255:1)}};
+ const colors=new Map();
+ const style=hex=>{
+   let base=colors.get(hex);
+   if(!base){
+     const h=hex.slice(1);
+     base={color:parseInt(h.slice(0,6),16),alpha:h.length===8?parseInt(h.slice(6),16)/255:1};
+     if(colors.size<512)colors.set(hex,base);
+   }
+   return {color:base.color,alpha:alpha*base.alpha};
+ };
  function pen(){
    if(!shape){
      shape=graphics[ng]??=new PIXI.Graphics();ng++;

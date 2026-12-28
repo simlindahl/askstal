@@ -107,7 +107,7 @@ export function createMix(cues){
   return {bank,select(events,vy){
     if(events.some(key=>key.startsWith("vista")) && events.some(key=>["warn","hurt","fall","checkpoint","gear","parry","bossKill","record"].includes(key)))
       events=events.filter(key=>!key.startsWith("vista"));
-    const priority=events.includes('warn')||events.includes('gear');
+    const priority=events.some(key=>['warn','gear','bossKill','record','checkpoint','win'].includes(key));
     return [...new Set(events)].map(key=>{
       if(key==='slash')return swings[swing++%3]+(priority?'Quiet':'');
       if(key==='land')return vy<300?'landSoft':vy<475?'landMedium':'land';

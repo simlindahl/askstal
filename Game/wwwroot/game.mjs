@@ -1,5 +1,5 @@
 import {createVictory} from './victory.mjs';
-import {clock,finish,readProgress,stages,chapters,chapterIndex,number} from './records.mjs';
+import {clock,finish,hasCompleted,readProgress,stages,chapters,chapterIndex,number} from './records.mjs';
 import {createMap} from './map.mjs';
 import {spatialCue,createMix,createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
 import {createScore} from './score.mjs';
@@ -295,10 +295,10 @@ export async function start(sim) {
         const milestone=double?'DUBBELREKORD!':timeBest?'TIDSREKORD!':scoreBest?'POÄNGREKORD!':null;
         if(sound.getAttribute('aria-pressed')==='true'&&!document.hidden)
           victory.play(level%4===0?2:milestone?1:0,double);
-        title=milestone??(old?'BANAN KLAR!':'FÖRSTA SEGERN!');
+        title=milestone??(verdict.firstWin?'FÖRSTA SEGERN!':'BANAN KLAR!');
         const gains=[timeBest?clock(old-elapsed())+' snabbare':'',
           scoreBest?'+'+(score.total-oldPoints)+' åskpoäng':''].filter(Boolean);
-        mission=gains.join(' · ')||(!old?'Din första tid på banan!':
+        mission=gains.join(' · ')||(!old?(verdict.firstWin?'Din första tid på banan!':assisted?'Första träningstiden!':'Första tiden utan hjälp!'):
           old===elapsed()?'Lika med rekordet!':clock(elapsed()-old)+' från rekordet');
         if(finale){
           title='DU RÄDDADE VÄRLDEN!';
@@ -425,7 +425,7 @@ export async function start(sim) {
       const title=['title','map'].includes(root.dataset.mode);
       if(title)return; // The full-bleed title illustration is a CSS layer.
       const view=current?interpolate(previous,current,alpha):frame;
-      const state={...view,ghost,mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
+      const state={...view,ghost,revisit:hasCompleted(progress,level),mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
       if(state.mode==='won' && verdict){
         state.personalBest=verdict.timeBest||verdict.scoreBest;
       }

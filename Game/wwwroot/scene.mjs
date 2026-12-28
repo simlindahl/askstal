@@ -693,8 +693,31 @@ function relay(c,s,chapter,stage,t,slow){
       dot(c,night,-12,-8,44);
       for(let j=0;j<stage+2;j++){
         const x=-75-j*33,y=38-j*14+sin(light+j)*6;
+        // On a return visit the lead glider wears a familiar scarf.
+        // Fade back to the original silhouette near warnings and pickups.
+        const leader=j===0 && s.revisit;
+        if(leader){
+          const worldX=s.camera+center+x;
+          let weight=1;
+          for(const f of s.foes)weight=Math.min(weight,(Math.abs(f.x-worldX)-130)/80);
+          for(const g of s.gears??[])if(!g.taken)weight=Math.min(weight,(Math.abs(g.x-worldX)-105)/80);
+          if(weight>0){
+            c.save();
+            c.globalAlpha*=weight;
+            c.translate(x,y);
+            poly(c,red,[-3,0,-18,6,-36,2,-30,8,-39,10,-16,12,4,4],2);
+            poly(c,tone,[-17,-14,5,-4,11,-8,20,-4,0,5,-7,-1],2);
+            poly(c,ice,[-17,-14,-2,-6,0,2]);
+            dot(c,night,11,-4,1.5);
+            c.restore();
+            if(weight===1)continue;
+          }
+          c.save();
+          c.globalAlpha*=1-Math.max(0,weight);
+        }
         line(c,night,5,x-14,y-6,x,y,x+12,y-8);
         line(c,tone,2,x-14,y-8,x,y-2,x+12,y-10);
+        if(leader)c.restore();
       }
     }else{
       const power=beat===0?.34:.7;
@@ -774,12 +797,14 @@ function car(c,x,y,w,t,i,camera,gap,rim,chapter,sway){
     line(c,white,1,1,0,w-1,0);
   }
   c.tile('halo',0,-22,w,44,rim+'61');
+  // Shade the lip below the wet roof in the existing undercarriage batch.
+  box(c,'#0803164a',1,8,w-2,6);
   // A separate dark undercarriage, violet rim and rain spray.
   box(c,ink,8,base-3,w-16,6);
   line(c,rim,1,12,base-3,w-13,base-3);
   for(const x of [68,w-66]){
     if(x<left || x-110>right)continue;
-    for(let k=0;k<14;k++){
+    for(let k=0;k<13;k++){
       const u=mod(t*2.7+noise(k+8),1), px=x-110*u, py=axle+30-4*u*(1-u)*(4+noise(k)*18);
       line(c,k%3?'#ffc9ffbc':'#ffffff',1+k%2,px,py,px-2-14*u,py-5*u);
     }
@@ -1255,12 +1280,12 @@ function markers(c,s,t){
   for(let i=0;i<flags.length;i++){
     const x=flags[i];
     if(x<s.camera-20 || x>s.camera+1050)continue;
-    const color=s.checkpoint>i?ice:gold;
+    const reached=s.checkpoint>i, color=reached?ice:gold;
     const roof=s.platforms.find(([l,,w])=>x>=l && x<=l+w);
     const y=roof?roof[1]:420;
     line(c,ink,7,x,y,x,y-110);
     poly(c,color,[x,y-110,x-71,y-105+5*sin(t*9),x-52,y-89,x-76,y-71,x,y-79],3);
-    line(c,ink,4,x-38,y-94,x-31,y-88,x-18,y-101);
+    if(reached)line(c,ink,6,x-41,y-94,x-32,y-86,x-15,y-103);
   }
   if(s.exit<s.camera-75 || s.exit>s.camera+1035)return;
   const a=s.exit,signal=s.foes.some(f=>f.kind==='boss')?red:ice;
@@ -1272,7 +1297,14 @@ function markers(c,s,t){
     for(let i=0;i<5;i++)box(c,i%2?ice:white,a-28+13*i,405,8,7);
     line(c,ice,2,a-33,418,a-33,287,a+33,287,a+33,418);
   }
-  for(let i=0;i<3;i++)line(c,signal,6,a-19+15*i,331,a-6+15*i,344,a-19+15*i,357);
+  if(locked){
+    line(c,signal,6,a-11,337,a-11,327,a-6,322,a+6,322,a+11,327,a+11,337);
+    box(c,signal,a-19,335,38,27);
+    dot(c,ink,a,346,5);
+    box(c,ink,a-2,346,4,10);
+  }else{
+    for(let i=0;i<3;i++)line(c,signal,6,a-19+15*i,331,a-6+15*i,344,a-19+15*i,357);
+  }
   box(c,signal,a-28,270,56,7);
 }
 const cog=[];

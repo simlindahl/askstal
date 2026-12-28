@@ -27,3 +27,27 @@ raw='bad';
 assert.equal(createEcho(1,4,frame(120)).update(2,frame(125)),null);
 globalThis.localStorage.setItem=()=>{throw Error('quota')};
 run(null).save(win);
+
+
+// A pass exactly on a sample boundary depends on the segment just traversed.
+function replayPath(path){
+  raw=JSON.stringify({best:3,exit:2000,path});
+  return createEcho(1,3,frame(120));
+}
+const retreat=replayPath([[0,700,400,3],[40,500,400,3],[144,500,400,1]]);
+const turn=replayPath([[0,500,400,1],[40,700,400,1],[144,500,400,3]]);
+for(let t=0;t<=40;t++){
+  assert.equal(retreat.update(t,frame(501+t)).passed,false);
+  assert.equal(turn.update(t,frame(421+8*t)).passed,t===40);
+}
+assert.equal(turn.update(41,{...frame(749),events:['warn']}).pulse,0);
+assert.equal(turn.update(42,frame(757)).pulse,0);
+for(const event of ['parry','block','kill']){
+  const e=replayPath([[0,700,400,1],[144,700,400,1]]);
+  e.update(1,frame(500));
+  assert.equal(e.update(40,{...frame(741),events:[event]}).passed,false);
+}
+const hidden=replayPath([[0,700,400,3],[40,500,400,3],[144,500,400,1]]);
+hidden.update(1,frame(580));
+assert.equal(hidden.update(2,{...frame(580),challenges:{active:true}}),null);
+assert.equal(hidden.update(42,frame(581)).passed,false);
