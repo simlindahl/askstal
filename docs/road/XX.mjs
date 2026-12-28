@@ -1,3 +1,4 @@
+import * as animation from '../../vendor/playkit/web/runtime/animation.mjs';
 import assert from 'node:assert/strict'
 const media={matches:false}
 globalThis.matchMedia=()=>media
@@ -8,7 +9,7 @@ function sample(level,hp,timer,slow){
   media.matches=slow
   const ctx=new Proxy({save(){depth++},restore(){depth--},moveTo(x,y){if(Math.abs(x)===34&&y===-89)cracks++},translate(x,y){if(x>=40&&x<=58&&y===0)arm=x}},{get:(t,k)=>t[k]??(()=>{})})
   const foe={id:1,kind:'boss',x:690,y:420,hp,maxHp:6,face:-1,tactic:'boss',phase:3,state:'attack',windup:.6,timer,reach:145}
-  draw(ctx,{...s,level,foes:[Object.freeze(foe)]})
+  draw(ctx,{...s,level,foes:[Object.freeze(foe)]},animation)
   assert.equal(depth,0)
   return [cracks/2,arm]
 }

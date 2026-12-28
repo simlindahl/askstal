@@ -1,4 +1,4 @@
-import {expression,poseChannel,compression,gait,bootPose,combatCaption,captionX,hidesWarning,shieldOffset,recoilAt,enemyPose} from './feedback.mjs';
+import {expression,compression,gait,bootPose,combatCaption,captionX,hidesWarning,shieldOffset,recoilAt,enemyPose} from './feedback.mjs';
 import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
@@ -827,12 +827,12 @@ function car(c,x,y,w,t,i,camera,gap,rim,chapter,sway){
   }
   c.restore();
 }
-function robot(c,p,t,motion={},channels){
+function robot(c,p,t,motion={},channels,blendValue){
   const {mode,landing=0,hurt=0,parry=0}=motion;
   const won=mode==='won',lost=mode==='lost',done=won||lost;
   c.save();c.translate(p.x,p.y);c.scale(p.face,1);
   const air=!p.grounded&&!done, rush=p.dash>0&&!done;
-  const blend=(key,pose,value,duration)=>channels?poseChannel(channels,key,pose,value,t,duration):value;
+  const blend=(key,pose,value,duration)=>channels?blendValue(channels[key]??={},pose,value,t,duration):value;
   const run=air||done?0:motion.run??0;
   const victory=won?motion.victory:0;
   const spring=sin(PI*victory);
@@ -1425,7 +1425,7 @@ function burst(c,fx,t,slow){
   }
   c.restore();
 }
-function feedback(c,s,scene,slow){
+function feedback(c,s,scene,slow,pruneEffects){
   const {p,time:t,events=[]}=s;
   if(t<scene.last || scene.level!==s.level || events.includes('fall') || scene.mode==='title'&&s.mode!=='title'){
     scene.level=s.level;scene.enemies=new Map();scene.expression={};scene.channels={};
@@ -1447,10 +1447,10 @@ function feedback(c,s,scene,slow){
   scene.mode=s.mode;
   scene.last=t;
   scene.trail??=[];
-  scene.trail=scene.trail.filter(f=>t-f.time<.11);
-  if(slow)scene.trail=[];
-  if(!slow && p.dash>0 && t-(scene.trail.at(-1)?.time??-1)>.022)
-    scene.trail.push({p,time:t});
+  if(slow)scene.trail.length=0;
+  else pruneEffects(scene.trail,t);
+  if(!slow && p.dash>0 && t-(scene.trail.at(-1)?.born??-1)>.022)
+    scene.trail.push({p,born:t,life:.11});
   if(scene.echo && t-scene.echo.t>=1.2)scene.echo=null;
   if(!slow && events.includes('bossKill') && s.impact)scene.echo={...s.impact,t};
   for(const kind of events){
@@ -1485,7 +1485,7 @@ function feedback(c,s,scene,slow){
     scene.fx.push({x,y,kind,born:t,force:strength,bias,life:kind==='kill'?.50:debris?.66:.29,
       color:target?.kind==='boss'?ice:kind==='hurt'?red:contact||kind==='gear'?gold:kind==='land'?'#9aeaff':ice});
   }
-  scene.fx=scene.fx.filter(f=>t-f.born<f.life);
+  pruneEffects(scene.fx,t);
   const age=t-scene.shake;
   if(!slow && age>=0 && age<.17){
     const d=scene.strength*sin(PI*age/.17)**2;
@@ -1581,7 +1581,7 @@ function danger(c,z,t){
   c.restore();
 }
 
-export function draw(ctx,state){
+export function draw(ctx,state,{blendValue,pruneEffects}){
   const c=ctx,s=state,t=s.time,p=s.p;
   let scene=scenes.get(c);
   if(!scene){
@@ -1599,7 +1599,7 @@ export function draw(ctx,state){
     const x=Math.min(900,p.x-s.camera),y=p.y-40;
     c.translate(x*(1-scale),y*(1-scale));c.scale(scale,scale);
   }
-  const motion=feedback(c,s,scene,slow);
+  const motion=feedback(c,s,scene,slow,pruneEffects);
   const palette=chapter>1?landscape(c,slow?0:t,v,s.camera,level,s.sections,chapter):storm(c,slow?0:t,v,scene,s.camera,level,s.sections);
   relay(c,s,chapter,level,t,slow);
   const boss=s.level%4===0 && p.x>=s.exit-870 && s.foes.find(e=>e.kind==='boss');
@@ -1721,9 +1721,9 @@ export function draw(ctx,state){
     line(c,red,13,b.x,b.y,b.x-Math.sign(b.vx)*19,b.y);dot(c,sun,b.x,b.y,6);
   }
   for(const ghost of scene.trail){
-    if(ghost.time===t)continue;
-    c.save();c.globalAlpha=.48*(1-(t-ghost.time)/.11);
-    robot(c,ghost.p,ghost.time,motion);c.restore();
+    if(ghost.born===t)continue;
+    c.save();c.globalAlpha=.48*(1-(t-ghost.born)/ghost.life);
+    robot(c,ghost.p,ghost.born,motion);c.restore();
   }
   if(slow||s.mode!=='run')scene.channels={};
   motion.roof=p.grounded?s.platforms.find(([x,y,w])=>p.x>=x&&p.x<=x+w&&Math.abs(p.y-y)<6):null;
@@ -1741,7 +1741,7 @@ export function draw(ctx,state){
       c.restore();
     }
   }
-  robot(c,p,t,motion,!slow&&s.mode==='run'?scene.channels:null);
+  robot(c,p,t,motion,!slow&&s.mode==='run'?scene.channels:null,blendValue);
   for(const fx of scene.fx)burst(c,fx,t,slow);
   if(scene.echo&&!slow)chapterSeal(c,scene.echo,t,chapter);
   if(scene.caption && !slow && !hidesWarning(scene.caption.x,s.camera,s.foes))caption(c,scene.caption,t,s.camera);
