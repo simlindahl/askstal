@@ -159,3 +159,20 @@ import {enemyPose} from '../Game/wwwroot/feedback.mjs';
   assert.ok(open.open&&open.rest>.9&&open.flare>.7);
   assert.equal(at('defend',.63,{phase:2},true).flap,0);
 }
+
+import {hidesWarning,shieldOffset} from '../Game/wwwroot/feedback.mjs';
+{
+  const memo=createFeedback({matches:false});
+  memo.update({...state,events:['block','hit'],blockedId:0},dt);
+  memo.update({...next,events:[],blockedId:null},dt);
+  assert.equal(memo.view().blockedId,0);
+  assert.equal(memo.view().hitFace,1);
+  assert.deepEqual(shieldOffset('guard'),[34,0]);
+  assert.deepEqual(shieldOffset('boss'),[68,-55]);
+  assert.deepEqual(shieldOffset('reflector'),[0,0]);
+  const warning=[{x:170,state:'windup'}];
+  assert.ok(hidesWarning(0,0,warning)); // Caption clamped at the left edge.
+  assert.ok(hidesWarning(170,0,warning));
+  assert.ok(!hidesWarning(400,0,warning));
+  assert.ok(!hidesWarning(170,0,[{x:170,state:'patrol'}]));
+}

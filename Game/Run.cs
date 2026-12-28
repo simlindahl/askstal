@@ -641,6 +641,7 @@ public sealed partial class Run
     bool airJump, braking, canCutJump;
     public readonly record struct Impact(double X, double Y);
     Impact? impact;
+    int? blockedId;
 
     public object Step(double dt, int axis, bool jump, bool dash, bool attack, bool pause, bool jumpHeld=true)
     {
@@ -648,6 +649,7 @@ public sealed partial class Run
         sounds.Clear();
         warningDx=shotDx=null;
         impact = null;
+        blockedId = null;
         if (mode is "won" or "lost")
         {
             if (jump)
@@ -685,7 +687,7 @@ public sealed partial class Run
             windup=e.Pattern.Movement.Windup
         }; }).ToArray();
         return new {
-            level, mode, time, impact, assisted, vitality=furthest<=120?1:healthIntegral/(furthest-120),
+            level, mode, time, impact, blockedId, assisted, vitality=furthest<=120?1:healthIntegral/(furthest-120),
             challenges=ChallengeFrame(), camera=Math.Clamp(body.X-310,0,Exit-800), p, foes,
             platforms=roofs.Skip(first).Take(end-first).Select(r=>new[]{r.Left, Height-r.HeightAt(body.Time), r.Right-r.Left}).ToArray(),
             checkpoints, sections, vistas, section=sections.Count(x=>body.X>=x),
@@ -869,6 +871,7 @@ public sealed partial class Run
                 if (Shield(i))
                 {
                     swing = 0;
+                    if (!shortCourse) blockedId = i;
                     sounds.Add(shortCourse?"parry":"block");
                 }
                 else if (e.Strike(swingId))

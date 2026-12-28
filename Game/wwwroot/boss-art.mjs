@@ -5,12 +5,8 @@ export function decorateBoss(c,f,t,chapter){
   if(chapter<2 || f.kind!=='boss')return;
   const accent=accents[chapter];
   const metal=['','','#0b586c','#488bce','#a12d15','#7737c2','#ba6510'][chapter];
-  const pulse=Math.sin(t*3+f.phase),wind=f.state==='windup'?Math.max(0,1-f.timer/f.windup):0;
-  const walking=['patrol','chase','return'].includes(f.state);
-  const bob=walking?-Math.abs(Math.sin(t*(f.state==='chase'?10+f.phase*2:8)))*5:wind*10;
+  const pulse=Math.sin(t*3+f.phase);
   c.save();
-  c.translate(f.x,f.y);c.scale(f.face,1);
-  c.translate((f.state==='attack'?9*Math.sin(Math.PI*f.timer/.24):0)-wind*6,bob);
   function plate(color,...points){
     c.beginPath();c.moveTo(points[0],points[1]);
     for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);

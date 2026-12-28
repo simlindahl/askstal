@@ -1,4 +1,4 @@
-import {expression,poseChannel,compression,gait,bootPose,combatCaption,recoilAt,enemyPose} from './feedback.mjs';
+import {expression,poseChannel,compression,gait,bootPose,combatCaption,captionX,hidesWarning,shieldOffset,recoilAt,enemyPose} from './feedback.mjs';
 import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
@@ -986,7 +986,7 @@ function robot(c,p,t,motion={},channels){
     const side=combo===2?-1:1;
     const cut=side*(-.48+.65*(1-(1-swing)**4));
     const angle=won?-.25-.78*victory-.35*celebration-.25*spring:thrust?-.04:air?cut:Math.min(.15,cut);
-    c.save();c.translate(6,-26);c.rotate(angle-lean);
+    c.save();c.translate(6,-26);c.rotate(angle-lean-.03*(motion.kick||0));
     const extension=thrust?.73+.27*pull:1;
     c.scale((rush?.84:1-run*.09)*extension,side);
     if(!won && !thrust){
@@ -1034,10 +1034,6 @@ function enemy(c,f,t,recoil,pose){
   const boss=f.kind==='boss', charge=f.state==='windup', attack=f.state==='attack';
   const color=charge?gold:attack?white:hot,dy=boss?-55:0;
   c.save();c.translate(f.x,f.y);c.scale(f.face,1);
-  if(recoil>0){
-    c.translate(boss?-3*recoil:-8*recoil,0);
-    c.rotate((boss?-.05:-.16)*recoil);
-  }
   if(charge || attack){
     const w=f.reach;
     box(c,attack?'#ff3e5466':'#ffc22f45',0,dy-29,w,57);
@@ -1054,6 +1050,11 @@ function enemy(c,f,t,recoil,pose){
       line(c,rim,1,16,dy-22,w-29,dy-27);
       line(c,gold,2,w-36,dy+12,w-5,dy+6);
     }
+  }
+  // Keep the warning and attack range fixed in world space.
+  if(recoil){
+    c.translate((boss?3:f.tactic==='guard'?6:8)*recoil,0);
+    c.rotate((boss?.05:.16)*recoil);
   }
   const wind=charge?Math.max(0,1-f.timer/f.windup):0;
   const strike=attack?sin(PI*f.timer/.24):0;
@@ -1097,9 +1098,11 @@ function enemy(c,f,t,recoil,pose){
     poly(c,pitch,[-22,-90,36,-88,28,-62,0,-55,-22,-67],3);
     poly(c,color,[-17,-83,9,-75,31,-82,26,-72,9,-68,-10,-75]);
     line(c,white,1.6,-7,-79,9,-73,25,-78);
+    // Linger at full extension without altering the attack window or reach.
+    const fist=reduced?.matches?strike:1-(1-Math.max(0,strike))**2;
     for(let d of [-1,1]){
       const x=d*40;
-      c.save();c.translate(x+(d>0?strike*18-wind*8:0),walking?d*sin(beat)*4:-wind*6);
+      c.save();c.translate(x+(d>0?fist*18-wind*8:0),walking?d*sin(beat)*4:-wind*6);
       c.scale(d,1);
       if(pose.salute && (!pose.single||d>0)){
         c.translate(0,-77);c.rotate(-pose.salute);c.translate(0,77);
@@ -1129,6 +1132,15 @@ function enemy(c,f,t,recoil,pose){
     line(c,core,1.5,-13,-32,4,-25,19,-32);
     const bars=f.maxHp??6, cell=60/bars;
     for(let i=0;i<bars;i++)box(c,i<f.hp?red:steel,-29+cell*i,-133,cell-2,4);
+    if(pose.chapter>1)decorateBoss(c,f,t,pose.chapter);
+    // Keep damage visible over every chapter's armour, including the ice plates.
+    if(f.hp<=f.maxHp/2){
+      for(const d of [-1,1]){
+        if(d>0 && f.hp>f.maxHp/3)continue;
+        line(c,ink,5,d*34,-89,d*26,-80,d*31,-74,d*24,-65);
+        line(c,gold,2,d*34,-89,d*26,-80,d*31,-74,d*24,-65);
+      }
+    }
   }else{
     // Two articulated wings, exposed cable and a faceted diamond shell.
     // Motion is tied to the simulation clock so pauses also stop the flap.
@@ -1304,7 +1316,7 @@ function caption(c,label,t,camera){
   const {word,x,y,color}=label,w=word.length*13/2;
   c.save();
   c.globalAlpha=Math.min(1,(1-u)*5);
-  c.translate(Math.max(camera+92,Math.min(camera+868,x)),Math.max(147,y-87-u*21));
+  c.translate(captionX(x,camera),Math.max(147,y-87-u*21));
   const size=1.18+Math.max(0,1-u*5)*.24;
   c.scale(size,size);
   c.rotate(-.11);
@@ -1345,7 +1357,7 @@ function burst(c,fx,t,slow){
   const u=(t-fx.born)/fx.life;
   const {kind,x,y}=fx,boss=kind==='bossKill',debris=boss||kind==='kill';
   const splash=kind==='land'||kind==='jump';
-  const size=slow ? .5:boss?2.1:kind==='gear'?.54:kind==='land'?fx.force:1;
+  const size=kind==='block'?.46:slow?.5:kind==='parry'?.72:boss?1.55:kind==='gear'?.54:kind==='land'?fx.force:1;
   c.save();
   c.translate(x,y);
   c.scale(size,size);
@@ -1385,7 +1397,7 @@ function feedback(c,s,scene,slow){
   const {p,time:t,events=[]}=s;
   if(t<scene.last || scene.level!==s.level || events.includes('fall') || scene.mode==='title'&&s.mode!=='title'){
     scene.level=s.level;scene.enemies=new Map();scene.expression={};scene.channels={};
-    scene.hitId=scene.caption=scene.jumped=undefined;
+    scene.hitId=scene.hitTime=scene.caption=scene.jumped=undefined;
     scene.impactForce=1;
     scene.speedY=scene.scarf=scene.arenaLight=0;scene.touchdown=null;
     scene.echo=null;scene.fx=[];scene.trail=[];scene.parry=-1;scene.shake=-1;
@@ -1412,6 +1424,14 @@ function feedback(c,s,scene,slow){
   for(const kind of events){
     const debris=kind==='kill'||kind==='bossKill';
     if(kind==='hit' && (events.includes('kill')||events.includes('bossKill')))continue;
+    if(kind==='block'){
+      const blocker=s.foes.find(f=>f.id===s.blockedId);
+      if(blocker && !slow){
+        const [dx,dy]=shieldOffset(blocker.tactic);
+        scene.fx.push({kind,x:blocker.x+dx*blocker.face,y:blocker.y+dy,born:t,bias:0,life:.2,color:'#ff8b38'});
+      }
+      continue;
+    }
     if(!debris && !['hit','hurt','jump','parry','checkpoint','dash','land','gear'].includes(kind))continue;
     const contact=debris || kind==='hit';
     const pickup=kind==='gear' && s.gears?.find(g=>g.taken && Math.abs(g.x-p.x)<60 && Math.abs(g.y-p.y+27)<60);
@@ -1419,7 +1439,7 @@ function feedback(c,s,scene,slow){
     const y=pickup?pickup.y:contact && s.impact?s.impact.y:p.y-(['jump','land'].includes(kind)?0:28);
     if(kind==='parry')scene.parry=t;
     const target=kind==='hit' && s.impact && s.foes.find(f=>Math.abs(f.x-x)<12&&Math.abs(f.y-(f.kind==='boss'?55:0)-y)<16);
-    if(target && !slow){scene.hitId=target.id;scene.hitTime=t;}
+    if(target && !slow){scene.hitFace=s.hitFace??p.face;scene.hitId=target.id;scene.hitTime=t;}
     if(!slow && (contact || kind==='parry')){
       const word=combatCaption(scene.caption,kind,t);
       if(word)scene.caption={x,y,born:t,word,
@@ -1443,6 +1463,7 @@ function feedback(c,s,scene,slow){
   return {...expression(scene.expression,s,dt,slow),record:s.personalBest,chapter:s.level%4===0,frameDt:dt,mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,compression(p.landing||0)*(scene.impactForce??1)),
     victory:slow?1:Math.min(1,(s.celebration??1)/.85),scarf:scene.scarf,
     takeOff:slow?0:Math.max(0,1-(t-(scene.jumped??-1))/.09),
+    kick:slow?0:recoilAt(t-(scene.hitTime??-1)),
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};
 }
 function tactics(c,f,pose){
@@ -1482,7 +1503,7 @@ function tactics(c,f,pose){
       }
     }
     if(f.shield){
-      const x=k==='boss'?68:34,y=k==='boss'?-55:0;
+      const [x,y]=shieldOffset(k);
       poly(c,'#44132dea',[x-9,y-27,x+9,y-20,x+13,y+11,x,y+27,x-10,y+13],3);
       line(c,red,4,x-8,y-25,x+9,y-19,x+12,y+10,x,y+26);
       line(c,white,3,x-5,y-7,x+6,y+6);line(c,white,3,x-5,y+6,x+6,y-7);
@@ -1630,12 +1651,13 @@ export function draw(ctx,state){
   for(const h of s.hazards)if(h.x+h.w>s.camera && h.x-h.w<s.camera+960)trap(c,h,t,chapter);
   for(const f of s.foes){
     if(f.x<s.camera+1140 && f.x>s.camera-180){
-      const recoil=f.id===scene.hitId?recoilAt(t-scene.hitTime):0;
+      const recoil=!slow && f.id===scene.hitId?scene.hitFace*f.face*motion.kick:0;
       const pose=enemyPose(scene.enemies,f,t,slow);
       c.save();
       if(f.kind==='boss'){
+        pose.chapter=chapter;
         // Each giant greets the train with its own stance. Never modify a strike.
-        const entrance=Math.max(0,1-Math.abs(f.x-s.camera-735)/135);
+        const entrance=Math.max(0,1-Math.abs(f.x-s.camera-735)/190);
         if(!slow && (f.state==='patrol'||f.state==='chase'||f.state==='defend')){
           const power=(f.state==='patrol'?entrance:.18*f.phase)*(1-pose.rest);
           pose.salute=power*[0,.46,.32,-.35,.55,-.48,.64][chapter];
@@ -1653,7 +1675,6 @@ export function draw(ctx,state){
         if(pose.flare)glow(c,f.x,f.y-49,70+pose.flare*38,'#8ffaff77');
       }
       enemy(c,f,slow?0:t,recoil,pose);
-      if(chapter>1 && f.kind==='boss')decorateBoss(c,f,slow?0:t,chapter);
       tactics(c,f,pose);
       if(f.kind==='boss'){
         box(c,ink,f.x-27,f.y-128,54,14);
@@ -1691,7 +1712,7 @@ export function draw(ctx,state){
   robot(c,p,t,motion,!slow&&s.mode==='run'?scene.channels:null);
   for(const fx of scene.fx)burst(c,fx,t,slow);
   if(scene.echo&&!slow)chapterSeal(c,scene.echo,t,chapter);
-  if(scene.caption && !slow)caption(c,scene.caption,t,s.camera);
+  if(scene.caption && !slow && !hidesWarning(scene.caption.x,s.camera,s.foes))caption(c,scene.caption,t,s.camera);
   c.restore();
   if(!slow){
     c.save();

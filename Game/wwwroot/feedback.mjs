@@ -3,7 +3,7 @@
 export const simulationHz=48;
 
 export function createFeedback(reduced) {
-  let slow=0, camera=0, impact, previous;
+  let slow=0, camera=0, impact, blockedId, hitFace, previous;
   let distance=0, run=0, lean=0, flutter=0;
   return {
     step(pressed,interrupt){
@@ -14,7 +14,10 @@ export function createFeedback(reduced) {
     },
     update(frame,dt){
       const {p,events,mode}=frame;
+      // Events from several simulation ticks can share one rendered frame.
       if(frame.impact)impact=frame.impact;
+      if(events.includes('block'))blockedId=frame.blockedId;
+      if(events.includes('hit'))hitFace=p.face;
       if(mode!=='run')return;
       if(!previous || events.includes('fall') || frame.time===0 || Math.abs(previous.x-p.x)>40){
         slow=distance=run=lean=flutter=0;
@@ -37,7 +40,7 @@ export function createFeedback(reduced) {
       }
       previous=p;
     },
-    view(){return {camera,impact,distance,run,lean,flutter}}
+    view(){return {camera,impact,blockedId,hitFace,distance,run,lean,flutter}}
   };
 }
 
@@ -102,6 +105,8 @@ export function createMix(cues){
   bank.landSoft=scale('land',.73);
   bank.landMedium=scale('land',.86);
   return {bank,select(events,vy){
+    if(events.some(key=>key.startsWith("vista")) && events.some(key=>["warn","hurt","fall","checkpoint","gear","parry","bossKill","record"].includes(key)))
+      events=events.filter(key=>!key.startsWith("vista"));
     const priority=events.includes('warn')||events.includes('gear');
     return [...new Set(events)].map(key=>{
       if(key==='slash')return swings[swing++%3]+(priority?'Quiet':'');
@@ -217,6 +222,22 @@ export function bootPose(state,p,t,roof,phase,x,y){
   return {x:state.local*p.face,y};
 }
 
+
+export function captionX(x,camera){
+  return Math.max(camera+92,Math.min(camera+868,x));
+}
+
+export function hidesWarning(x,camera,foes){
+  const center=captionX(x,camera);
+  return foes.some(f=>f.state==='windup' && Math.abs(f.x-center)<125);
+}
+
+// Local drawing coordinates. Bombs and reflectors absorb hits at their centre.
+export function shieldOffset(tactic){
+  if(tactic==='boss')return [68,-55];
+  if(tactic==='bomb'||tactic==='reflector'||tactic==='drone'||tactic==='gunner')return [0,0];
+  return [34,0];
+}
 
 export function combatCaption(current,kind,time){
   if(kind==='parry')return 'KLANG!';

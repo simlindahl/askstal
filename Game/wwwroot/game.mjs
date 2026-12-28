@@ -417,8 +417,7 @@ export async function start(sim) {
       }
       if(!vistaPlayed && frame.mode==='run' && frame.vistas?.length===4 && frame.p.x>=vistaPeak(frame,3)){
         vistaPlayed=true;
-        if(!frame.events.some(e=>['warn','hurt','fall','checkpoint','gear'].includes(e)))
-          events.push('vista'+Math.ceil(frame.level/4));
+        events.push('vista'+Math.ceil(frame.level/4));
       }
       events.push(...frame.events);
     },
