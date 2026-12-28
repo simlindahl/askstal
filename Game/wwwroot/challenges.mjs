@@ -41,6 +41,12 @@ export function drawChallenges(c,s){
     c.save();c.translate(x,y);
     // Repeated yellow jump buttons suggest the optional higher path.
     if(s.p.x<x+10){
+      // Lead the eye into the existing double-jump symbols.
+      for(let i=0;i<5;i++){
+        const dx=-285+37*i,dy=111-i*i*1.7;
+        disc(c,ink,dx,dy,4+i*.5);
+        disc(c,gold,dx,dy,2+i*.5);
+      }
       cell(c,2,-105,68,29);
       cell(c,2,-71,34,29);
     }

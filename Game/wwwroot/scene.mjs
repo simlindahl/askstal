@@ -580,6 +580,65 @@ function support(c,x,y,side,width,t){
   c.restore();
 }
 const carTextures={760:0,645:1,750:2,540:3,1030:4};
+// A distant relay comes to life in four beats. Distance drives the reveal
+// so reversing, pausing and checkpoint retries do not retrigger a flash.
+function relay(c,s,chapter,stage,t,slow){
+  const tone=[null,'#fe70db','#62fff3','#b7edff','#ff9042','#ffdc91','#dd8aff'][chapter];
+  for(const [beat,world] of (s.vistas??[]).entries()){
+    const dx=world-s.camera-480;
+    if(Math.abs(dx)>1800)continue;
+    const wake=Math.max(0,Math.min(1,(720-dx)/640));
+    c.save();
+    c.globalAlpha*=Math.min(1,(1800-Math.abs(dx))/500)*(beat===2?.52:.83);
+    c.translate(708+dx*.44,180);
+    const night='#150e32',light=slow?0:t;
+    if(beat===2){
+      // A quiet crossing under a crescent and a flock of gliders.
+      glow(c,0,0,142,tone+'50');
+      dot(c,tone,0,0,49);
+      dot(c,night,-12,-8,44);
+      for(let j=0;j<stage+2;j++){
+        const x=-75-j*33,y=38-j*14+sin(light+j)*6;
+        line(c,night,5,x-14,y-6,x,y,x+12,y-8);
+        line(c,tone,2,x-14,y-8,x,y-2,x+12,y-10);
+      }
+    }else{
+      const power=beat===0?.34:beat===1?.7:1;
+      for(const d of [-1,1]){
+        const x=d*108;
+        poly(c,night,[x-28,280,x-11,-38,x,-74,x+11,-38,x+28,280],3);
+        line(c,tone,3,x,-51,x,121);
+        if(beat===3)line(c,tone+'75',10,x,-50,x+d*(25+90*wake),-190);
+      }
+      line(c,night,25,-110,0,110,0);
+      dot(c,night,0,0,78,5);
+      const n=chapter+4;
+      for(let j=0;j<n;j++){
+        const a=tau*j/n+light*.19+stage*.4,x=cos(a),y=sin(a);
+        line(c,j/n<power?tone:'#553b73',10,x*49,y*49,x*68-y*9,y*68+x*9);
+      }
+      glow(c,0,0,130*power,tone+'86');
+      dot(c,tone,0,0,16+power*20*wake,4);
+      if(stage===4){
+        poly(c,night,[-26,0,0,-15,26,0,0,15]);
+        dot(c,red,0,0,8);
+      }else if(stage===2){
+        for(const x of [-10,4])line(c,night,6,x-4,-10,x+6,0,x-4,10);
+      }else if(stage===1){
+        dot(c,night,0,0,12);
+        dot(c,ice,0,0,6);
+      }else poly(c,night,[4,-16,-11,3,0,3,-4,17,12,-4,2,-4]);
+      if(beat===1||beat===3){
+        for(let j=0;j<12;j++){
+          const x=(j%2?1:-1)*(123+(j*13)%56),y=mod(light*86+j*57,260);
+          line(c,tone+'80',2+j%3,x,y,x-5,y+32);
+        }
+      }
+    }
+    c.restore();
+  }
+}
+
 function car(c,x,y,w,t,i,camera,gap,rim,chapter,sway){
   const left=camera-x-16, right=camera-x+960+16;
   c.save();c.translate(x,y);
@@ -1367,6 +1426,7 @@ export function draw(ctx,state){
   }
   const motion=feedback(c,s,scene,slow);
   const palette=chapter>1?landscape(c,slow?0:t,v,s.camera,level,s.sections,chapter):storm(c,slow?0:t,v,scene,s.camera,level,s.sections);
+  relay(c,s,chapter,level,t,slow);
   const boss=s.level%4===0 && p.x>=s.exit-870 && s.foes.find(e=>e.kind==='boss');
   const focus=boss?1:0;
   scene.arenaLight=slow?focus:scene.arenaLight+(focus-scene.arenaLight)*Math.min(1,motion.frameDt*5);

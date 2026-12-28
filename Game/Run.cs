@@ -532,6 +532,40 @@ public sealed partial class Run
             4 => [AboveGap(8),AboveGap(41),AboveGap(72)],
             _ => [AboveGap(7+4*(Stage%3)),AboveGap(35+4*(Chapter%3)),AboveGap(63+4*(level%3))]
         };
+        if(!shortCourse)
+        {
+            SpaceArcs();
+            // The flag itself is a breather, even if no safe relocation exists.
+            arcs = arcs.Except(flagCars).ToArray();
+            presses = presses.Except(flagCars).ToArray();
+            bool Quiet(int i) => !enemyRoofs.Contains(roofs[i]) && !presses.Contains(i)
+                && !arcs.Contains(i) && roofs[i].Lift==0
+                && !circuits.Any(c=>c.Rail.Left>=roofs[i].Left && c.Rail.Left<roofs[i].Right);
+            vistas = starts.Skip(1).Select(i=>new[]{i,i+1,i-1,i+2,i-2}.FirstOrDefault(Quiet,i))
+                .Select(i=>(int)(roofs[i].Left+roofs[i].Right)/2).ToArray();
+        }
+    }
+
+    readonly int[] vistas = [];
+
+    void SpaceArcs()
+    {
+        bool Crowded(int i) => flagCars.Contains(i) || enemyRoofs.Contains(roofs[i]) || presses.Contains(i);
+        var used = arcs.ToHashSet();
+        // Keep the takeoff and landing on either side of speed gates intact.
+        bool Available(int n) => n >= 3 && n < roofs.Length-3 && !Crowded(n) && !used.Contains(n)
+            && roofs[n].Right < roofs[n+1].Left
+            && !boosts.Any(b=>b.X>=roofs[n-1].Left && b.X<=roofs[n+1].Right)
+            && !circuits.Any(c=>c.Rail.Left>=roofs[n].Left && c.Rail.Left<=roofs[n].Right)
+            && !gearSpots.Any(g=>Math.Abs(g.X-roofs[n].Right)<150);
+        foreach (int i in arcs.Where(Crowded))
+        {
+            int next = new[]{i-1,i+1,i-2,i+2}.FirstOrDefault(Available,-1);
+            if(next<0) continue;
+            used.Remove(i);
+            used.Add(next);
+        }
+        used.Order().ToArray().CopyTo(arcs,0);
     }
 
     void CollectGears(double footY)
@@ -654,7 +688,7 @@ public sealed partial class Run
             level, mode, time, impact, assisted, vitality=furthest<=120?1:healthIntegral/(furthest-120),
             challenges=ChallengeFrame(), camera=Math.Clamp(body.X-310,0,Exit-800), p, foes,
             platforms=roofs.Skip(first).Take(end-first).Select(r=>new[]{r.Left, Height-r.HeightAt(body.Time), r.Right-r.Left}).ToArray(),
-            checkpoints, sections, section=sections.Count(x=>body.X>=x),
+            checkpoints, sections, vistas, section=sections.Count(x=>body.X>=x),
             boosts=boosts.Where(b=>Math.Abs(b.X-body.X)<1250).ToArray(),
             collected, gears=gearSpots.Select((g,i)=>new{x=g.X,y=g.Y,taken=(collected & (1<<i))!=0}).ToArray(),
             zones=zones.ToArray(),help=helpTime,assist=assist>=first && assist<end ? assist-first : -1, extension=Extension, hazards=Traps(),
