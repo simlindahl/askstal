@@ -1,3 +1,4 @@
+import {expression} from './feedback.mjs';
 import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
@@ -657,6 +658,8 @@ function robot(c,p,t,motion={}){
   const run=air||done?0:motion.run??0;
   const victory=won?motion.victory:0;
   const spring=sin(PI*victory);
+  const celebration=won&&motion.record?victory:0;
+  const joy=done?0:motion.joy??0;
   const takeOff=air?motion.takeOff:0;
   const stride=mod(motion.distance??0,124);
   const step=cos(tau*(stride+5)/124),idle=sin(t*3);
@@ -686,7 +689,7 @@ function robot(c,p,t,motion={}){
       const a=PI*(1.08+.105*j),r=48+34*victory;
       line(c,j%2?gold:white,2.4,r*cos(a),-27+r*sin(a),(r+16*spring)*cos(a),-27+(r+16*spring)*sin(a));
     }
-    c.translate(0,-spring*28);
+    c.translate(0,-spring*(motion.chapter?36:28));
   }
   if(!air && p.braking && !reduced?.matches){
     for(let i=0;i<6;i++){
@@ -738,7 +741,7 @@ function robot(c,p,t,motion={}){
   }
   const lean=(lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0))
     +pull*(thrust?.18:.08)-recoil*.35;
-  const bounce=air||done?0:1.65*idle*(1-run)+run*(2.15*cos(tau*(stride-17)/62)-1.5);
+  const bounce=air||done?0:(1.65+1.6*(motion.breath??0))*idle*(1-run)+run*(2.15*cos(tau*(stride-17)/62)-1.5);
   // Rotate from the pelvis: the scarf, shoulders and head follow the hips.
   c.translate(rush?6:-recoil*4,-16+crouch+bounce+(rush?5:0));
   c.rotate(lean);c.scale(1+landing*.07,1-landing*.08+.055*liftOff-.10*takeOff);
@@ -746,7 +749,7 @@ function robot(c,p,t,motion={}){
   // The split tails lag behind the knot. The gust travels from collar to tip.
   const flutter=mode==='title'?t*6:(motion.flutter??t*6);
   const lift=air?liftOff*11:rush?-5:lost?19:3-6*run;
-  const gust=reduced?.matches?0:sin(t*3.3)*sin(t*1.1)*4+spring*8+motion.scarf;
+  const gust=reduced?.matches?0:sin(t*3.3)*sin(t*1.1)*4+spring*(motion.chapter?13:8)+motion.scarf-8*run;
   c.save();c.translate(-8,-33);c.rotate(-lean*.8);
   c.scale(.86+.14*run+(rush?.19:0),1);
   const wave=sin(flutter)*3,fold=sin(flutter-1.1)*4+lift*.5;
@@ -771,7 +774,7 @@ function robot(c,p,t,motion={}){
   line(c,sun,1.3,-9,-20,-4,-19);
   box(c,ink,-1,-16,9,3);
   const arm=slash?-5*pull:-step*run*10;
-  const wristX=-25+arm,wristY=won?-24-20*spring:slash?-25+pull*3:-18-arm*.35;
+  const wristX=-25+arm,wristY=won?-24-20*spring-9*celebration:slash?-25+pull*3:-18-arm*.35;
   pen(8,-9,-26,-20+arm,-25,wristX,wristY);
   line(c,'#766087',2,-10,-27,-20+arm,-26,wristX,wristY-1);
   dot(c,amber,-12,-26,5,2);
@@ -783,7 +786,7 @@ function robot(c,p,t,motion={}){
 
   c.save();
   c.translate(0,-34);
-  c.rotate(lost?.32:won?-.18:-lean*.5+.035*sin(t*3));
+  c.rotate(lost?.32:won?-.18:-.1*(motion.curious??0)-lean*.5+.035*sin(t*3));
   c.translate(0,34);
   // Swept shell, rear antenna and beveled black visor.
   plate(amber,-17,-45,-25,-57,-22,-60,-12,-49);
@@ -804,23 +807,28 @@ function robot(c,p,t,motion={}){
   dot(c,amber,-13,-43,7,2.4);dot(c,sun,-13,-43,5.3);
   dot(c,ink,-13,-43,4.7);dot(c,cyan,-13,-43,3.3);
   dot(c,'#058aa7',-12,-42,2.1);
-  if(won){
+  if(won||joy>.28){
     for(const x of [1,11])line(c,cyan,2,x,-39,x+2,-42,x+4,-39);
-  }else if(lost||recoil>.55||mod(t,3.8)>3.67){
+  }else if(lost||recoil>.55||mod(t,3.8)>3.71){
     for(const x of [1,11])line(c,lost?red:cyan,2,x,-40,x+3,-39);
   }else{
+    if(motion.surprise>.48&&!slash&&!rush&&air){
+      for(const x of [3,12])dot(c,cyan,x,-40,3.1);
+    }else{
+    c.translate(0,-40);c.scale(1,1-.26*(motion.focus??0));c.translate(0,40);
     const gaze=air||slash||rush?0:(1-run)*1.6*sin(t*1.7);
     c.translate(gaze,air?liftOff*-1.1:0);
     poly(c,cyan,[1,-44,5,-40,4,-37,1,-37,0,-39]);
     poly(c,cyan,[11,-40,15,-44,14,-38,12,-37]);
     flash(2,-42,3,-40);
+    }
   }
   c.restore();
   if(slash || won){
     // Downstroke, rising cut, then a short piston thrust.
     const side=combo===2?-1:1;
     const cut=side*(-.48+.65*(1-(1-swing)**4));
-    const angle=won?-.25-.78*victory-.25*spring:thrust?-.04:air?cut:Math.min(.15,cut);
+    const angle=won?-.25-.78*victory-.35*celebration-.25*spring:thrust?-.04:air?cut:Math.min(.15,cut);
     c.save();c.translate(6,-26);c.rotate(angle-lean);
     const extension=thrust?.73+.27*pull:1;
     c.scale((rush?.84:1-run*.09)*extension,side);
@@ -855,7 +863,7 @@ function robot(c,p,t,motion={}){
     poly(c,white,[36,-1,94,-2,101,0,94,2,36,1]);
     c.restore();
   }else{
-    const handX=lost?14:rush?-13:16-arm, handY=lost?-20:rush?-14:-23+arm*.45;
+    const handX=lost?14:rush?-13:16-arm+6*joy, handY=lost?-20:rush?-14:-23+arm*.45-11*joy;
     pen(8,7,-28,handX,handY);
     line(c,steel,3,7,-28,handX,handY);
     gauntlet(handX,handY,-.4);
@@ -1192,7 +1200,7 @@ function burst(c,fx,t,slow){
 function feedback(c,s,scene,slow){
   const {p,time:t,events=[]}=s;
   if(t<scene.last || scene.level!==s.level || events.includes('fall') || scene.mode==='title'&&s.mode!=='title'){
-    scene.level=s.level;
+    scene.level=s.level;scene.expression={};
     scene.hitId=scene.caption=scene.jumped=undefined;
     scene.impactForce=1;
     scene.speedY=scene.scarf=scene.arenaLight=0;scene.touchdown=null;
@@ -1246,7 +1254,7 @@ function feedback(c,s,scene,slow){
     c.translate(480+d*cos(age*58),270+d*sin(age*65));
     c.scale(1+d/260,1+d/260);c.translate(-480,-270);
   }
-  return {frameDt:dt,mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,(p.landing||0)/.12*(scene.impactForce??1)),
+  return {...expression(scene.expression,s,dt,slow),record:s.personalBest,chapter:s.level%4===0,frameDt:dt,mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,(p.landing||0)/.12*(scene.impactForce??1)),
     victory:slow?1:Math.min(1,(s.celebration??1)/.85),scarf:scene.scarf,
     takeOff:slow?0:Math.max(0,1-(t-(scene.jumped??-1))/.09),
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};

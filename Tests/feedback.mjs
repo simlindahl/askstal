@@ -65,3 +65,19 @@ assert.deepEqual(spatialCue('warn',-800),{pan:-.32,gain:1});
 assert.deepEqual(spatialCue('shot',0),{pan:0,gain:1});
 assert.equal(spatialCue('shot',510).pan,.32);
 assert.ok(Math.abs(spatialCue('shot',510).gain-.7943)<.001);
+
+import {expression} from '../Game/wwwroot/feedback.mjs';
+{
+  const face={},frame={...state,collected:7,events:['gear']};
+  expression(face,frame,dt,false);
+  const happy={...frame,time:2.24,events:[]};
+  assert.equal(expression(face,happy,dt,false).joy,1);
+  for(const key of ['jump','dash','hurt','slash']){
+    face.prize=2;
+    assert.equal(expression(face,{...happy,events:[key]},dt,false).joy,0);
+    assert.equal(expression(face,happy,dt,false).joy,0);
+  }
+  assert.equal(expression({}, {...frame,collected:3},dt,false).joy,0);
+  assert.equal(expression({}, {...happy,foes:[{x:1300,y:400}]},dt,true).focus,0);
+  assert.ok(expression({}, {...happy,foes:[{x:1300,y:400}]},dt,false).focus>0);
+}

@@ -106,3 +106,25 @@ export function spatialCue(key,dx){
   const direction=Math.max(-1,Math.min(1,dx/400));
   return {pan:.32*direction,gain:key==='warn'?1:10**(-Math.abs(direction)/10)};
 }
+
+// Presentation only. Never delay the motor or change hitboxes for a gesture.
+export function expression(state,frame,dt,reduced){
+  const {p,time,events=[],foes=[],gears=[]}=frame;
+  const active=frame.mode==='run' && !reduced;
+  const busy=p.swing>0||p.dash>0||p.hurt>0||events.some(x=>['slash','hurt','jump','doubleJump','dash'].includes(x));
+  if(events.includes('gear')&&frame.collected===7)state.prize=time;
+  if(!active||busy)state.prize=undefined;
+  if(events.some(x=>['hit','kill','parry','hurt'].includes(x)))state.fight=time;
+  const ahead=o=>(o.x-p.x)*p.face;
+  const danger=active&&foes.some(f=>ahead(f)>0&&ahead(f)<240&&Math.abs(f.y-p.y)<125);
+  const calm=active&&!busy&&!danger&&p.grounded&&Math.abs(p.vx)<40;
+  const blend=(name,target)=>state[name]=active?target+((state[name]??0)-target)*Math.exp(-dt*13):0;
+  const joy=Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,time-(state.prize??-10))/.48)));
+  return {
+    joy:joy>.001?joy:0,
+    focus:blend('focus',danger?1:0),
+    curious:blend('curious',calm&&gears.some(g=>!g.taken&&ahead(g)>0&&ahead(g)<210&&Math.abs(g.y-p.y)<160)?1:0),
+    breath:blend('breath',calm?Math.max(0,1-(time-(state.fight??-10))/3):0),
+    surprise:blend('surprise',!busy&&!p.grounded&&p.vy< -380?1:0)
+  };
+}

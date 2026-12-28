@@ -398,6 +398,7 @@ export async function start(sim) {
       const view=current?interpolate(previous,current,alpha):frame;
       const state={...view,mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
       if(state.mode==='won' && verdict){
+        state.personalBest=!!((verdict.previous&&verdict.record)||(verdict.oldPoints&&verdict.pointRecord));
         const fraction=reduced.matches?1:Math.min(1,Math.max(0,state.celebration-2.25));
         const label=awardText(verdict.score,fraction),award=el('award');
         if(award.textContent!==label)award.textContent=label;
