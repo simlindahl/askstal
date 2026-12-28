@@ -14,17 +14,24 @@ export function createEffects(bank, Context = globalThis.AudioContext) {
     }
     if (ctx.state === 'suspended') ctx.resume().catch(()=>{});
   }
-  function play(events) {
+  // Resolve per-event placement only when stereo is supported. Mono keeps
+  // the original mix, including the volume of distant warnings.
+  function play(events, placement) {
     if (!ctx || muted || ctx.state !== 'running') return;
     for (const event of new Set(events)) {
       if (!Object.hasOwn(bank,event)) continue;
+      const position = ctx.createStereoPanner && placement ? placement(event) : null;
       for (const [type,from,to,duration,volume] of bank[event]) {
         const start = ctx.currentTime, end = start+duration;
         const gain = ctx.createGain();
         gain.gain.setValueAtTime(0,start);
-        gain.gain.linearRampToValueAtTime(volume,start+.005);
+        gain.gain.linearRampToValueAtTime(volume * (position?.gain ?? 1),start+.005);
         gain.gain.exponentialRampToValueAtTime(.0001,end);
-        gain.connect(output);
+        if (position) {
+          const stereo = ctx.createStereoPanner();
+          stereo.pan.value = Math.max(-1, Math.min(1, position.pan ?? 0));
+          gain.connect(stereo).connect(output);
+        } else gain.connect(output);
         let source, sweep;
         if (type === 'noise') {
           source = ctx.createBufferSource();
@@ -54,4 +61,12 @@ export function createEffects(bank, Context = globalThis.AudioContext) {
       if (output) output.gain.setTargetAtTime(value ? 0 : .55,ctx.currentTime,.008);
     }
   };
+}
+
+// Build a new cue once, outside the render loop. Pitch is a frequency ratio.
+export function varyCue(cue, {gain = 1, pitch = 1} = {}) {
+  if (!Number.isFinite(pitch) || pitch <= 0 || !Number.isFinite(gain) || gain <= 0)
+    throw new RangeError('Expected positive finite pitch and gain');
+  return cue.map(([wave, from, to, duration, volume]) =>
+    [wave, from * pitch, to * pitch, duration, volume * gain]);
 }

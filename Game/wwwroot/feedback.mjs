@@ -88,22 +88,19 @@ export function rumble(events){
 }
 
 // Keep PlayKit's shared sound bank immutable. Only duck competing action cues.
-export function createMix(cues){
+export function createMix(cues,varyCue){
   const bank={...cues};
-  function scale(key,factor){
-    return cues[key].map(([wave,from,to,duration,gain])=>[wave,from,to,duration,gain*factor]);
-  }
   const action=new Set(['slash','dash','hit','kill','shot','block']);
-  for(const key of action)bank[key+'Quiet']=scale(key,10**(-3/20));
+  for(const key of action)bank[key+'Quiet']=varyCue(cues[key],{gain:10**(-3/20)});
   const swings=['slash','slashLow','slashHigh'];
   for(const suffix of ['','Quiet']){
     for(const [name,ratio] of [['slashLow',.96],['slashHigh',1.04]]){
-      bank[name+suffix]=bank['slash'+suffix].map(([wave,a,b,d,v])=>[wave,a*ratio,b*ratio,d,v]);
+      bank[name+suffix]=varyCue(bank['slash'+suffix],{pitch:ratio});
     }
   }
   let swing=0;
-  bank.landSoft=scale('land',.73);
-  bank.landMedium=scale('land',.86);
+  bank.landSoft=varyCue(cues.land,{gain:.73});
+  bank.landMedium=varyCue(cues.land,{gain:.86});
   return {bank,select(events,vy){
     if(events.some(key=>key.startsWith("vista")) && events.some(key=>["warn","hurt","fall","checkpoint","gear","parry","bossKill","record"].includes(key)))
       events=events.filter(key=>!key.startsWith("vista"));

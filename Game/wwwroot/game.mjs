@@ -6,7 +6,7 @@ import {createScore} from './score.mjs';
 import {draw,vistaPeak} from './scene.mjs';
 import {createInput} from './runtime/input.mjs';
 import {createLoop} from './runtime/loop.mjs';
-import {createEffects} from './runtime/effects.mjs';
+import {createEffects,varyCue} from './runtime/effects.mjs';
 
 import {createEcho} from './echo.mjs';
 const cues={
@@ -96,37 +96,14 @@ export async function start(sim) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let feedback=createFeedback(reduced);
   let frame=step(0,0,false,false,false,false,false), flag=0, events=[], requestPause=false;
-  const mix=createMix(cues);
-  let ctx, spatialBus, positions={};
-  function sharedContext(options){
-    ctx=new AudioContext(options);
-    if(ctx.createStereoPanner){
-      spatialBus=ctx.createGain();
-      spatialBus.gain.value=.55;
-      spatialBus.connect(ctx.destination);
-    }
-    return ctx;
-  }
-  const effects=createEffects(mix.bank,globalThis.AudioContext?sharedContext:null);
+  const mix=createMix(cues,varyCue);
+  const effects=createEffects(mix.bank);
+  let positions={};
   function playCues(keys){
-    const plain=[];
-    for(const key of new Set(keys)){
+    effects.play(keys,key=>{
       const dx=positions[key==='shotQuiet'?'shot':key];
-      if(!spatialBus || dx==null){plain.push(key);continue}
-      if(ctx.state!=='running'||sound.getAttribute('aria-pressed')!=='true')continue;
-      const {pan,gain}=spatialCue(key,dx);
-      const [wave,from,to,duration,volume]=mix.bank[key][0];
-      const voice=ctx.createOscillator(),env=ctx.createGain(),stereo=ctx.createStereoPanner();
-      const start=ctx.currentTime,end=start+duration;
-      voice.type=wave;
-      voice.frequency.setValueAtTime(from,start).exponentialRampToValueAtTime(to,end);
-      env.gain.setValueAtTime(0,start).linearRampToValueAtTime(volume*gain,start+.005).exponentialRampToValueAtTime(.0001,end);
-      stereo.pan.value=pan;
-      voice.connect(env).connect(stereo).connect(spatialBus);
-      voice.onended=()=>{voice.disconnect();env.disconnect();stereo.disconnect()};
-      voice.start(start);voice.stop(end);
-    }
-    effects.play(plain);
+      return dx==null ? null : spatialCue(key,dx);
+    });
     positions={};
   }
   const sound=root.querySelector('#sound');
@@ -145,7 +122,6 @@ export async function start(sim) {
     const muted=sound.getAttribute('aria-pressed')==='true';
     sound.setAttribute('aria-pressed',String(!muted));
     effects.mute(muted);
-    if(spatialBus)spatialBus.gain.setTargetAtTime(muted?0:.55,ctx.currentTime,.008);
     if(!muted){effects.unlock();victory.unlock()}else victory.stop();
     syncMusic();
   }
