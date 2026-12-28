@@ -144,3 +144,18 @@ assert.equal(mix.bank.slashHigh[0][1],520);
 assert.equal(recoilAt(0),0);
 assert.ok(recoilAt(.025)>.8);
 assert.equal(recoilAt(.15),0);
+
+import {enemyPose} from '../Game/wwwroot/feedback.mjs';
+{
+  const memo=new Map(),foe={id:1,tactic:'guard',face:1,phase:1,shield:true};
+  const at=(state,t,extra={},slow=false)=>enemyPose(memo,{...foe,state,...extra},t,slow);
+  assert.equal(at('patrol',0).open,false);
+  at('chase',.1);
+  assert.ok(at('chase',.17).alert>.9);
+  assert.equal(at('windup',.18,{phase:2}).alert,0);
+  assert.equal(at('attack',.35,{phase:2}).flare,0);
+  at('defend',.5,{phase:2});
+  const open=at('defend',.62,{shield:false,phase:2});
+  assert.ok(open.open&&open.rest>.9&&open.flare>.7);
+  assert.equal(at('defend',.63,{phase:2},true).flap,0);
+}

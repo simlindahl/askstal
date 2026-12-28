@@ -1,4 +1,4 @@
-import {expression,poseChannel,compression,gait,bootPose,combatCaption,recoilAt} from './feedback.mjs';
+import {expression,poseChannel,compression,gait,bootPose,combatCaption,recoilAt,enemyPose} from './feedback.mjs';
 import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
@@ -877,7 +877,7 @@ function robot(c,p,t,motion={},channels){
   c.restore();
 }
 
-function enemy(c,f,t,recoil){
+function enemy(c,f,t,recoil,pose){
   const pitch='#09051c',rim='#ff91e7',hot='#ff0f58',lilac='#ac88ee';
   const boss=f.kind==='boss', charge=f.state==='windup', attack=f.state==='attack';
   const color=charge?gold:attack?white:hot,dy=boss?-55:0;
@@ -891,10 +891,10 @@ function enemy(c,f,t,recoil){
     box(c,attack?'#ff3e5466':'#ffc22f45',0,dy-29,w,57);
     line(c,color,3,0,dy+24,w,dy+24,w-10,dy+15);
     if(charge){
-      const alertY=dy-(boss?93:64);
+      const alertY=dy-(boss?102:64);
       poly(c,pitch,[0,alertY-22,13,alertY-4,0,alertY+12,-13,alertY-4],2);
-      box(c,pitch,-20,dy-(boss?87:57),40,11);
-      box(c,gold,-18,dy-(boss?85:55),36*(1-f.timer/f.windup),7);
+      box(c,pitch,-26,dy-(boss?96:57),52,11);
+      box(c,gold,-24,dy-(boss?94:55),48*(1-f.timer/f.windup),7);
       line(c,gold,5,0,alertY-2,0,alertY-13);dot(c,gold,0,alertY+5,2.7);
     }else{
       poly(c,red,[16,dy-17,w-20,dy-22,w,dy,w-20,dy+20,16,dy+11],3);
@@ -977,12 +977,12 @@ function enemy(c,f,t,recoil){
   }else{
     // Two articulated wings, exposed cable and a faceted diamond shell.
     // Motion is tied to the simulation clock so pauses also stop the flap.
-    const beat=sin(t*10+(f.id??0)),sway=sin(t*7+(f.id??0))*2;
+    const sway=sin(t*7+(f.id??0))*2;
     line(c,pitch,2,-26,-10,-26,5+sway,-22,11+sway,-15,13,-8,8);
     line(c,pitch,1.4,-22,-5,-22,5+sway,-17,9,-9,6);
     for(const d of [-1,1]){
       c.save();c.scale(d,1);c.translate(11,-3);
-      c.rotate(charge?-.18-.62*wind:attack?.48*strike:beat*.24);
+      c.rotate(charge?-.18-.62*wind:attack?.48*strike:pose.flap);
       line(c,pitch,7,0,2,10,-4,15,-5);
       line(c,hot,2.5,4,0,11,-4);
       dot(c,'#49345f',11,-4,4,1.5);
@@ -1009,15 +1009,15 @@ function enemy(c,f,t,recoil){
       line(c,charge?gold:ice,3,14,9,24,9);
       line(c,lilac,2,26,6,26,15);
     }
-    const lens=f.state==='patrol'?sin(t*4+(f.id??0))*2:3;
+    const lens=pose.lens;
     dot(c,'#7c0032',lens,0,10,2);
     dot(c,color,lens,0,8+wind);
     dot(c,'#95113c',lens,0,6);
     glow(c,lens,0,20+wind*8,charge?'#ffa72ac0':'#ff0057bb');
-    dot(c,white,lens,0,4+wind);
+    dot(c,white,lens,0,4+wind+2*pose.alert);
     line(c,rim,1,lens+5,0,17,-2);
   }
-  if(f.state==='defend')line(c,ice,4,boss?62:32,dy-19,boss?70:38,dy,boss?62:32,dy+19);
+  if(f.state==='defend'&&!f.shield)line(c,ice,4,boss?62:32,dy-19,boss?70:38,dy,boss?62:32,dy+19);
   c.restore();
 }
 function trap(c,h,t,chapter){
@@ -1205,7 +1205,7 @@ function burst(c,fx,t,slow){
 function feedback(c,s,scene,slow){
   const {p,time:t,events=[]}=s;
   if(t<scene.last || scene.level!==s.level || events.includes('fall') || scene.mode==='title'&&s.mode!=='title'){
-    scene.level=s.level;scene.expression={};scene.channels={};
+    scene.level=s.level;scene.enemies=new Map();scene.expression={};scene.channels={};
     scene.hitId=scene.caption=scene.jumped=undefined;
     scene.impactForce=1;
     scene.speedY=scene.scarf=scene.arenaLight=0;scene.touchdown=null;
@@ -1264,7 +1264,7 @@ function feedback(c,s,scene,slow){
     takeOff:slow?0:Math.max(0,1-(t-(scene.jumped??-1))/.09),
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};
 }
-function tactics(c,f){
+function tactics(c,f,pose){
   const k=f.tactic;
   if(!k || k==='drone'||k==='gunner')return;
   c.save();c.translate(f.x,f.y);c.scale(f.face,1);
@@ -1275,11 +1275,12 @@ function tactics(c,f){
       line(c,red,2,-111,0,-111,90,111,90,111,0);
       box(c,ink,-28,-42,56,9);box(c,gold,-26,-40,52*size,5);
     }
+    c.translate(pose.tremor,0);
     dot(c,ink,0,0,20,2);dot(c,red,0,0,16);
     line(c,white,4,-7,-7,7,7);line(c,white,4,-7,7,7,-7);
   }else if(k==='reflector'){
-    for(const d of [-1,1])line(c,ice,4,d*10,-19,d*23,-4,d*13,14);
-    line(c,ice,3,7,-23,-7,-23,-3,-28);
+    for(const d of [-1,1])line(c,'#eeadff',4,d*10,-19,d*23,-4,d*13,14);
+    line(c,'#eeadff',3,7,-23,-7,-23,-3,-28);
   }else{
     if(k==='crab'){
       for(const d of [-1,1]){
@@ -1291,6 +1292,13 @@ function tactics(c,f){
     if(k==='charger'){
       for(const x of [-36,-24])line(c,gold,4,x,-9,x+9,0,x,9);
       if(f.state==='windup')line(c,gold,3,40,25,205,25,195,17);
+    }
+    if(pose.open){
+      const y=k==='boss'?-55:k==='crab'?10:0,w=k==='boss'?32:k==='crab'?42:25;
+      for(const d of [-1,1]){
+        for(const [color,width] of [[ink,6],[ice,3]])
+          line(c,color,width,d*w,y+12,d*w,y+21,d*(w-10),y+21);
+      }
     }
     if(f.shield){
       const x=k==='boss'?68:34,y=k==='boss'?-55:0;
@@ -1426,9 +1434,20 @@ export function draw(ctx,state){
   for(const f of s.foes){
     if(f.x<s.camera+1140 && f.x>s.camera-180){
       const recoil=f.id===scene.hitId?recoilAt(t-scene.hitTime):0;
-      enemy(c,f,t,recoil);
-      tactics(c,f);
+      const pose=enemyPose(scene.enemies,f,t,slow);
+      c.save();
+      if(f.kind==='boss'){
+        c.translate(0,pose.rest*4-pose.flare*3);
+        if(pose.flare)glow(c,f.x,f.y-49,70+pose.flare*38,'#8ffaff77');
+      }
+      enemy(c,f,slow?0:t,recoil,pose);
       if(chapter>1 && f.kind==='boss')decorateBoss(c,f,slow?0:t,chapter);
+      tactics(c,f,pose);
+      if(f.kind==='boss'){
+        box(c,ink,f.x-17,f.y-126,34,10);
+        for(let i=0;i<3;i++)box(c,i<f.phase?ice:steel,f.x-13+i*10,f.y-124,6,6);
+      }
+      c.restore();
     }
   }
   for(const b of s.shots){

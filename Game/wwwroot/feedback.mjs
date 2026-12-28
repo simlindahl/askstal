@@ -227,3 +227,29 @@ export function combatCaption(current,kind,time){
 export function recoilAt(age){
   return Math.max(0,Math.min(1,age/.025)) * Math.max(0,1-age/.15);
 }
+
+const wings={
+  drone:[10,.24],gunner:[7,.10],guard:[6,.13],charger:[13,.08],
+  crab:[5,.09],bomb:[11,.17],reflector:[8,.15]
+};
+export function enemyPose(memory,f,t,reduced){
+  const old=memory.get(f.id);
+  const warning=f.state==='windup'||f.state==='attack';
+  const noticed=f.state==='chase'&&old?.state==='patrol'?t:old?.noticed??-1;
+  const recovery=f.state==='defend'&&old?.state==='attack'?t:old?.recovery??-1;
+  const changed=old&&f.phase!==old.phase;
+  const pending=changed||old?.pending;
+  const flare=pending&&!warning?t:old?.flare??-1;
+  const [speed,amplitude]=wings[f.tactic]??wings.drone;
+  const target=f.face*(f.state==='patrol'?Math.sin(t*3+f.id)*2:3);
+  const lens=!old||reduced?target:old.lens+(target-old.lens)*(1-Math.exp(-22*Math.max(0,t-old.t)));
+  memory.set(f.id,{t,noticed,recovery,flare,lens,state:f.state,phase:f.phase,pending:pending&&warning});
+  const pulse=(start,length)=>reduced||warning?0:Math.sin(Math.PI*Math.min(1,Math.max(0,t-start)/length));
+  const alert=f.state==='chase'?pulse(noticed,.15):0;
+  const rest=f.state==='defend'?pulse(recovery,.23):0;
+  const fuse=f.tactic==='bomb'&&f.fuse>=0?Math.max(0,1-f.fuse/.9):0;
+  return {lens:lens*f.face,alert,rest,flare:pulse(flare,.36),
+    flap:reduced?0:Math.sin(t*speed+f.id)*amplitude-.32*alert+.35*rest,
+    tremor:reduced?0:fuse*2*Math.sin(35*t+12*fuse*fuse),
+    open:!f.shield&&['guard','charger','crab','boss'].includes(f.tactic)};
+}
