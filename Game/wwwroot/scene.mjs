@@ -1,4 +1,4 @@
-import {expression,poseChannel,compression,gait} from './feedback.mjs';
+import {expression,poseChannel,compression,gait,bootPose} from './feedback.mjs';
 import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
@@ -712,8 +712,8 @@ function robot(c,p,t,motion={},channels){
     const footY=-8*sin(PI*recovery)**2*(1+.65*cos(PI*recovery));
     const rest=d*(9+crouch*.42);
     const targetX=rush?d*10-8:air?d*(19-7*takeOff):rest+(footX-rest)*run;
-    const x=blend('boot'+d,air&&!rush,targetX,air&&!rush?.09:0);
-    const y=rush?-4:air?(d>0?-7-4*liftOff:2+3*liftOff)+4*takeOff:footY*run-(d<0?spring*10:0);
+    const targetY=rush?-4:air?(d>0?-7-4*liftOff:2+3*liftOff)+4*takeOff:footY*run-(d<0?spring*10:0);
+    const {x,y}=channels?bootPose(channels['foot'+d]??={},p,t,motion.roof,phase,targetX,targetY):{x:targetX,y:targetY};
     // Two 13 px segments. Blend back to the authored poses at rest and in the air.
     const hip=-18+crouch, dy=y-6-hip, length=Math.hypot(x,dy);
     const arc=Math.sqrt(Math.max(0,169-length*length/4))/Math.max(length,1);
@@ -1442,6 +1442,7 @@ export function draw(ctx,state){
     robot(c,ghost.p,ghost.time,motion);c.restore();
   }
   if(slow||s.mode!=='run')scene.channels={};
+  motion.roof=p.grounded?s.platforms.find(([x,y,w])=>p.x>=x&&p.x<=x+w&&Math.abs(p.y-y)<6):null;
   robot(c,p,t,motion,!slow&&s.mode==='run'?scene.channels:null);
   for(const fx of scene.fx)burst(c,fx,t,slow);
   if(scene.caption && !slow)caption(c,scene.caption,t,s.camera);

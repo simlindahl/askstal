@@ -167,3 +167,43 @@ export function gait(stride,run){
     hand:-10*Math.cos(cycle)*run
   };
 }
+
+// Correct only the drawn boot, relative to its supporting roof. Distance and
+// cadence are still supplied by the motor. Work in world axes across turns.
+export function bootPose(state,p,t,roof,phase,x,y){
+  const mode=p.dash>0?'dash':p.grounded?'ground':'air';
+  // Unfold before touchdown so the boot is planted as the dash ends.
+  if(mode==='dash'&&p.grounded&&p.dash<.065){
+    const u=p.dash/.065;
+    const foot=phase<38?19-phase:-19*Math.cos(Math.PI*(phase-38)/86);
+    x=foot+(x-foot)*u*u*(3-2*u);
+    y*=u;
+  }
+  const world=x*p.face;
+  const dt=t-state.time;
+  if(!(dt>=0&&dt<.15)){
+    Object.assign(state,{mode,face:p.face,start:t,period:0,offset:0});
+  }
+  if(mode!==state.mode||p.face!==state.face){
+    state.period=mode==='dash'?.065:mode==='air'?.09:p.face!==state.face?.06:0;
+    state.start=state.time;
+    state.from=state.local;
+    state.fromY=state.y;
+    state.offset=0;
+    state.mode=mode;
+    state.face=p.face;
+  }
+  const u=state.period?Math.min(1,(t-state.start)/state.period):1;
+  const mix=u*u*(3-2*u);
+  const local=u<1?state.from+(world-state.from)*mix:world;
+  if(u<1&&(mode==='dash'||!p.grounded))y=state.fromY+(y-state.fromY)*mix;
+  const base=p.x+local;
+  const planted=mode==='ground'&&roof&&phase<38&&u===1&&base>=roof[0]&&base<=roof[0]+roof[2];
+  const clamp=(n,max)=>Math.max(-max,Math.min(max,n));
+  const contact=planted&&state.roof===roof[0]&&phase>=state.phase&&dt>=0&&dt<.15;
+  const target=contact?clamp(state.offset+.8*(state.base-base),3):0;
+  if(dt>=0&&dt<.15)state.offset+=clamp(target-state.offset,52.5*dt);
+  if(planted)y+=clamp(roof[1]-p.y,3);
+  Object.assign(state,{time:t,base,local:local+state.offset,y,phase,roof:planted?roof[0]:null});
+  return {x:state.local*p.face,y};
+}

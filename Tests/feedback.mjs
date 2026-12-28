@@ -107,3 +107,22 @@ for(let i=0;i<124;i++){
   assert.ok(Math.abs(g.width-1)<.015001);
   assert.ok(Math.abs(g.hand-g.arm)<2.54);
 }
+
+import {bootPose} from '../Game/wwwroot/feedback.mjs';
+{
+  const state={},p={face:1,x:80,y:410,grounded:true},roof=[0,410,300];
+  const pose=(i,x)=>bootPose(state,p,i/60,roof,i,x,0);
+  assert.equal(pose(0,10).x,10);
+  p.x++;roof[1]++;
+  const step=pose(1,10);
+  assert.ok(Math.abs(step.x-9.2)<1e-6);
+  assert.equal(step.y,1);
+  for(let i=2;i<12;i++){p.x+=4;assert.ok(Math.abs(pose(i,10).x-10)<=3)}
+  p.face=-1;
+  assert.ok(pose(12,10).x<0);
+  assert.equal(pose(18,10).x,10);
+  p.dash=.1;
+  assert.ok(pose(19,-18).x>0);
+  assert.equal(pose(24,-18).x,-18);
+  assert.equal(pose(0,2).x,2);
+}
