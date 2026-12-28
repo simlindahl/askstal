@@ -8,7 +8,9 @@ import {createInput} from './runtime/input.mjs';
 import {createLoop} from './runtime/loop.mjs';
 import {createEffects} from './runtime/effects.mjs';
 
+import {createEcho} from './echo.mjs';
 const cues={
+  passEcho:[['sine',510,1120,.22,.11]],
   vista1:[['noise',2800,86,.68,.18],['sine',126,43,.56,.11]],
   vista2:[['noise',490,1450,.92,.16]],
   vista3:[['noise',3900,620,.46,.12],['triangle',820,241,.27,.045]],
@@ -243,7 +245,7 @@ export async function start(sim) {
     el('intro').classList.toggle('active',!frame.challenges?.active && ticks<captionUntil && (split==null || ticks-splitTick>=simulationHz*1.65));
     el('split').classList.toggle('active',!frame.challenges?.active && split!=null && ticks-splitTick<simulationHz*1.65 && el('split').textContent!=='');
   }
-  let vistaPlayed=false;
+  let echo,ghost,vistaPlayed=false;
   function begin(n){
     if(n>progress.unlocked||n<1)return;
     section=1;captionUntil=simulationHz*2.15;
@@ -255,6 +257,7 @@ export async function start(sim) {
     previous=null;current={...frame,...feedback.view()};
     events=['checkpoint'];
     const best=progress.best[level-1];
+    echo=createEcho(level,best,frame);ghost=null;
     track.querySelector('span').textContent=best?'★ '+clock(best):number(level);
     el('split').textContent='';
     caption(stageName(),segment(level,1)[1]);
@@ -377,6 +380,10 @@ export async function start(sim) {
       current={...frame,...feedback.view()};
       if(!reduced.matches && frame.events.length)rumble(frame.events);
       if((mode==='run'||mode==='pause')&&frame.mode!=='pause')ticks++;
+      if(frame.mode!=='pause'){
+        ghost=echo.update(ticks,frame);
+        if(ghost?.passed)events.push('passEcho');
+      }
       if(frame.events.includes('checkpoint')){
         splitTick=ticks;split=elapsed();
         const index=frame.checkpoint-1;
@@ -393,6 +400,7 @@ export async function start(sim) {
       if(frame.mode==='won'){
         wonAt=performance.now();
         verdict=finish(progress,level,elapsed(),frame.collected,splits,frame);
+        echo.save(verdict);
         verdict.timeBest=verdict.previous!=null&&verdict.record;
         verdict.scoreBest=verdict.oldPoints>0&&verdict.pointRecord;
         if(verdict.timeBest||verdict.scoreBest)events.push('record');
@@ -418,14 +426,14 @@ export async function start(sim) {
       const title=['title','map'].includes(root.dataset.mode);
       if(title)return; // The full-bleed title illustration is a CSS layer.
       const view=current?interpolate(previous,current,alpha):frame;
-      const state={...view,mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
+      const state={...view,ghost,mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
       if(state.mode==='won' && verdict){
         state.personalBest=verdict.timeBest||verdict.scoreBest;
       }
-      if(stage)stage.paint(state,target=>hud(target,frame,flag));
+      if(stage)stage.paint(state,target=>hud(target,frame,flag,ghost));
       else{
         c.save();draw(c,state);c.restore();
-        hud(c,frame,flag);
+        hud(c,frame,flag,ghost);
       }
       if(events.length)playCues(mix.select(events,landingSpeed));
       events=[];

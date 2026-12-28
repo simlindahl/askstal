@@ -820,9 +820,9 @@ function robot(c,p,t,motion={},channels){
   const combo=p.combo || 1, thrust=combo===3, pull=sin(PI*swing);
   const recoil=done?0:hurt, crouch=lost?10:landing*7+takeOff*4;
   const liftOff=air?Math.max(-1,Math.min(1,-p.vy/620)):0;
-  const shadow='#a83c0b', amber='#ed8109', cyan='#00efff';
-  const gold='#ffbc0d', ink='#10071d', sun='#fff3ac', steel='#37334f';
-  const pink='#ff174d', berry='#920430', trim='#fc86c9';
+  const shadow=motion.echo?'#492879':'#a83c0b', amber=motion.echo?'#674ebc':'#ed8109', cyan='#00efff';
+  const gold=motion.echo?'#a580ff':'#ffbc0d', ink='#10071d', sun='#fff3ac', steel='#37334f';
+  const pink=motion.echo?'#72fffa':'#ff174d', berry=motion.echo?'#3875a5':'#920430', trim=motion.echo?'#c5ffff':'#fc86c9';
   const pen=(w,...xy)=>line(c,ink,w,...xy);
   const flash=(...xy)=>line(c,white,1.3,...xy);
   const plate=(color,...xy)=>poly(c,color,xy,2.1);
@@ -1659,6 +1659,20 @@ export function draw(ctx,state){
   }
   if(slow||s.mode!=='run')scene.channels={};
   motion.roof=p.grounded?s.platforms.find(([x,y,w])=>p.x>=x&&p.x<=x+w&&Math.abs(p.y-y)<6):null;
+  const echo=s.ghost;
+  if(echo&&!slow){
+    if(echo.body){
+      c.save();c.globalAlpha=.52*echo.body;
+      glow(c,echo.x,echo.y-38,64,'#a473ff99');
+      robot(c,echo,t,{echo:true,mode:'run',distance:echo.x,run:Math.min(1,Math.abs(echo.vx)/390),scarf:0,takeOff:0});
+      c.restore();
+    }
+    if(echo.pulse){
+      c.save();c.globalAlpha=echo.pulse;
+      for(let j=0;j<3;j++)line(c,ice,3,p.x-35,p.y-22-j*10,p.x-65-j*14,p.y-22-j*10);
+      c.restore();
+    }
+  }
   robot(c,p,t,motion,!slow&&s.mode==='run'?scene.channels:null);
   for(const fx of scene.fx)burst(c,fx,t,slow);
   if(scene.echo&&!slow)chapterSeal(c,scene.echo,t,chapter);

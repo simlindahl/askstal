@@ -12,7 +12,7 @@ function meter(c,x,y,width,n,total,color) {
   c.restore();
 }
 export const inArena=s=>s.level%4===0 && s.p.x>=s.exit-870 && s.foes.some(f=>f.kind==='boss');
-export function hud(c,s,flag) {
+export function hud(c,s,flag,ghost) {
   c.save();
   meter(c,33,26,168,s.p.hp,s.p.maxHp,'#ffbf13');
   const part=(s.p.charge??s.p.hp)-s.p.hp;
@@ -38,6 +38,13 @@ export function hud(c,s,flag) {
   }else{
     c.fillStyle='#0c031a';c.fillRect(312,27,336,12);
     c.fillStyle='#56fff2';c.fillRect(315,30,330*Math.min(1,s.p.x/s.exit),6);
+    if(ghost){
+      const x=315+330*Math.min(1,ghost.x/s.exit);
+      c.fillStyle='#100926';c.fillRect(x-11,4,22,18);
+      c.fillStyle=ghost.pulse?'#ffcd32':'#dcabff';c.fillRect(x-8,6,16,14);
+      c.fillStyle='#160733';c.fillRect(x-5,10,12,6);
+      c.fillStyle='#74fff7';c.fillRect(x-2,11,2,4);c.fillRect(x+3,11,2,4);
+    }
     const marks=s.checkpoints?.length?s.checkpoints:[s.checkpointX];
     marks.forEach((x,i)=>{
       c.fillStyle=i<s.checkpoint?'#56fff2':'#ffcb33';

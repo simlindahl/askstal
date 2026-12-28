@@ -44,6 +44,8 @@ export function drawChallenges(c,s){
       // Lead the eye into the existing double-jump symbols.
       for(let i=0;i<5;i++){
         const dx=-285+37*i,dy=111-i*i*1.7;
+        if(Math.abs(x-s.p.x-160)<75&&!s.foes.some(f=>Math.abs(f.x-x-dx)<70))
+          disc(c,'#ffcc3455',dx,dy,8+i);
         disc(c,ink,dx,dy,4+i*.5);
         disc(c,gold,dx,dy,2+i*.5);
       }
