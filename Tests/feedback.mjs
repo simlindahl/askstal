@@ -115,9 +115,9 @@ import {bootPose} from '../Game/wwwroot/feedback.mjs';
   assert.equal(pose(0,10).x,10);
   p.x++;roof[1]++;
   const step=pose(1,10);
-  assert.ok(Math.abs(step.x-9.2)<1e-6);
+  assert.ok(Math.abs(p.x+step.x-90)<1e-6);
   assert.equal(step.y,1);
-  for(let i=2;i<12;i++){p.x+=4;assert.ok(Math.abs(pose(i,10).x-10)<=3)}
+  for(let i=2;i<12;i++){p.x+=4;assert.ok(Math.abs(pose(i,10).x-10)<=4)}
   p.face=-1;
   assert.ok(pose(12,10).x<0);
   assert.equal(pose(18,10).x,10);

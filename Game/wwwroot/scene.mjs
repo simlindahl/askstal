@@ -893,7 +893,7 @@ function robot(c,p,t,motion={},channels){
     }
     c.restore();
   }
-  const lean=blend("lean",rush,lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0),.05)
+  const lean=blend("lean",rush?2:air?1:0,lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0),.05)
     +pull*(thrust?.18:.08)-recoil*.35;
   const bounce=air||done?0:(1.65+1.6*(motion.breath??0))*idle*(1-run)+walk.bounce;
   // Rotate from the pelvis: the scarf, shoulders and head follow the hips.
@@ -909,7 +909,7 @@ function robot(c,p,t,motion={},channels){
   c.save();c.translate(-8,-33);c.rotate(-lean*.8);
   c.scale(.86+.14*run+(rush?.19:0),1);
   const wave=sin(flutter)*3,fold=sin(flutter-1.1)*4+lift*.5;
-  const tip=blend('tip',rush?2:air?1:0,sin(flutter-2.2)*5+lift+gust,.09);
+  const tip=blend('tip',rush?2:air?1:0,sin(flutter-2.2)*5+lift+gust,.13);
   plate(berry,0,-2,-18,wave-2,-38,fold-7,-50,tip-6,-64,tip-2,-55,tip-1,-58,tip+3,-41,fold-1,-33,fold+4,-13,wave+4,0,4);
   plate(pink,0,-3,-18,wave-6,-35,fold-3,-54,tip-10,-65,tip-14,-83,tip-14,-74,tip-10,-78,tip-8,-67,tip-6,-75,tip-3,-57,tip-4,-46,tip,-29,fold+4,-15,wave+3,0,4);
   poly(c,berry,[-62,tip-11,-52,tip-9,-35,fold-2,-22,wave,-42,fold-2]);
@@ -1399,7 +1399,7 @@ function feedback(c,s,scene,slow){
   if(events.includes('jump')||events.includes('doubleJump'))scene.jumped=t;
   scene.speedY=p.vy;
   const scarfTarget=p.braking?-8:Math.max(-8,Math.min(8,-p.vy/95));
-  scene.scarf=(scene.scarf??0)+(scarfTarget-(scene.scarf??0))*(1-Math.exp(-dt*11));
+  scene.scarf=(scene.scarf??0)+(scarfTarget-(scene.scarf??0))*(1-Math.exp(-dt*7));
   scene.mode=s.mode;
   scene.last=t;
   scene.trail??=[];

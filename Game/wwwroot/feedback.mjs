@@ -210,8 +210,8 @@ export function bootPose(state,p,t,roof,phase,x,y){
   const planted=mode==='ground'&&roof&&phase<38&&u===1&&base>=roof[0]&&base<=roof[0]+roof[2];
   const clamp=(n,max)=>Math.max(-max,Math.min(max,n));
   const contact=planted&&state.roof===roof[0]&&phase>=state.phase&&dt>=0&&dt<.15;
-  const target=contact?clamp(state.offset+.8*(state.base-base),3):0;
-  if(dt>=0&&dt<.15)state.offset+=clamp(target-state.offset,52.5*dt);
+  const target=contact?clamp(state.offset+state.base-base,4):0;
+  if(dt>=0&&dt<.15)state.offset+=clamp(target-state.offset,90*dt);
   if(planted)y+=clamp(roof[1]-p.y,3);
   Object.assign(state,{time:t,base,local:local+state.offset,y,phase,roof:planted?roof[0]:null});
   return {x:state.local*p.face,y};
