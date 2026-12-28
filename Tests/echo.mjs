@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {createEcho} from '../Game/wwwroot/echo.mjs';
+import * as replayKit from '../vendor/playkit/web/runtime/replay.mjs';
+const createEcho=(level,best,initial)=>makeEcho(level,best,initial,replayKit);
+import {createEcho as makeEcho} from '../Game/wwwroot/echo.mjs';
 let raw;
 globalThis.localStorage={getItem:()=>raw,setItem:(key,value)=>{raw=value}};
 const frame=x=>({exit:2000,camera:0,p:{x,y:400,vx:300,grounded:true},mode:'run',events:[],foes:[],gears:[],hazards:[],shots:[]});
@@ -51,3 +53,31 @@ const hidden=replayPath([[0,700,400,3],[40,500,400,3],[144,500,400,1]]);
 hidden.update(1,frame(580));
 assert.equal(hidden.update(2,{...frame(580),challenges:{active:true}}),null);
 assert.equal(hidden.update(42,frame(581)).passed,false);
+
+// A points record or training run must never replace the unassisted time trial.
+{
+  const {finish,readProgress}=await import('../Game/wwwroot/records.mjs');
+  const storage=new Map();
+  globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+  const progress=readProgress();
+  const key='askstal.echo.v1.1';
+  function complete(seconds,mask,assisted=false){
+    const echo=createEcho(1,progress.best[0],frame(120));
+    for(let i=1;i<=seconds*48;i++)echo.update(i,{...frame(120+i*3),assisted});
+    const result=finish(progress,1,seconds,mask,[],{assisted,exit:2000});
+    echo.save(result);
+    return result;
+  }
+  complete(4,0);
+  const original=storage.get(key);
+  assert.equal(JSON.parse(original).best,4);
+  assert.ok(complete(4,7).pointRecord);
+  assert.equal(storage.get(key),original);
+  complete(5,7);
+  complete(2,7,true);
+  assert.equal(storage.get(key),original);
+  complete(3,0);
+  assert.equal(JSON.parse(storage.get(key)).best,3);
+  assert.equal(readProgress().training[0],2);
+  assert.equal(readProgress().best[0],3);
+}
