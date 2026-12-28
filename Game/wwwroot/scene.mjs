@@ -1580,6 +1580,21 @@ export function draw(ctx,state){
     const local=!slow && age>=0 && age<.6 && touch.x>=x && touch.x<=x+w;
     const sway=local?4*sin(age*23)*Math.exp(-age*5):0;
     car(c,x,y,w,t,carTextures[w]??0,s.camera,gap,palette.rim,chapter,sway);
+    // Light the takeoff roof only during the assisted attempt.
+    if(s.assist===i+1 && gap>0 && p.grounded && p.x>=x && p.x<x+w){
+      const at=x+w-105,top=y-sway-4;
+      const pulse=slow?0:Math.sin(t*5);
+      glow(c,at,top,46+pulse*4,'#56fff49c');
+      line(c,ink,8,at-26,top,at+26,top);
+      line(c,ice,4,at-26,top,at+26,top);
+      c.save();
+      c.globalAlpha*=Math.min(1,Math.max(0,(at-p.x-40)/55));
+      for(const lift of [11,22]){
+        line(c,ink,7,at-10,top-lift,at,top-lift-7,at+10,top-lift);
+        line(c,ice,3,at-10,top-lift,at,top-lift-7,at+10,top-lift);
+      }
+      c.restore();
+    }
     if(local && age<.32){
       const u=age/.32,r=12+36*u;
       c.save();c.globalAlpha=(1-u)*Math.min(1,scene.impactForce);

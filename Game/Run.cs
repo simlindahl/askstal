@@ -6,7 +6,7 @@ namespace Askstal;
 // Only the motor uses height above the bottom edge.
 public sealed partial class Run
 {
-    const int Height = 540, MaxHp = 5, Extension = 22;
+    const int Height = 540, MaxHp = 5, Extension = 42;
     // Battery time is measured in active play seconds; PlayKit moves at 80% pace.
     internal sealed class Battery(int profile)
     {
@@ -442,8 +442,8 @@ public sealed partial class Run
 
     // Compact deterministic fixture for the combat and movement regression suite.
     internal Run() : this(4,true) {}
-    public Run(int level, int recovery=1) : this(level,false,recovery) {}
-    Run(int level, bool shortCourse,int recovery=1)
+    public Run(int level, int recovery=0) : this(level,false,recovery) {}
+    Run(int level, bool shortCourse,int recovery=0)
     {
         this.recovery=recovery;
         health = new(recovery);

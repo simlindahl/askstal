@@ -158,13 +158,14 @@ for(int falls=1;falls<=3;falls++)
     Check(frame.p.x==120 && frame.assist==(falls==2?1:-1), $"Adaptive attempt {falls}");
     if(falls==2)
     {
+        Check(frame.extension==42,"Adaptive landing adds 42 pixels");
         Check(frame.assisted,"Adaptive assistance flagged for the whole run");
         Check(Tick(pause:true).assist==1,"Pause keeps support");
         Tick(pause:true);
     }
 }
 
-// A short landing at x=835 is outside the normal collision bound (845).
+// A short landing at x=816 is outside the normal collision bound (845).
 run=new Run();
 for(int falls=0;falls<2;falls++)
 {
@@ -177,13 +178,13 @@ for(int falls=0;falls<2;falls++)
 bool launched=false;
 for(int i=0;i<200;i++)
 {
-    bool jump=!launched && frame.p.x>=545;
+    bool jump=!launched && frame.p.x>=525;
     launched|=jump;
     frame=Tick(1,jump:jump,attack:i%20==0);
     if(launched && frame.p.grounded) break;
 }
-Check(frame.p.grounded && frame.p.x>823 && frame.p.x<845 && frame.assist==1,"Catch a short jump");
-for(int i=0;i<6;i++) frame=Tick(1);
+Check(frame.p.grounded && frame.p.x>=803 && frame.p.x<823 && frame.assist==1,"Catch a short jump");
+for(int i=0;i<12 && frame.p.x<865;i++) frame=Tick(1);
 Check(frame.assist==-1 && frame.p.grounded,"Retract only after a safe landing");
 Console.WriteLine("Adaptive landing and reset checks passed.");
 
