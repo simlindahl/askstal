@@ -1208,7 +1208,7 @@ function feedback(c,s,scene,slow){
   scene.mode=s.mode;
   scene.last=t;
   scene.trail??=[];
-  scene.trail=scene.trail.filter(f=>t-f.time<.14);
+  scene.trail=scene.trail.filter(f=>t-f.time<.11);
   if(slow)scene.trail=[];
   if(!slow && p.dash>0 && t-(scene.trail.at(-1)?.time??-1)>.022)
     scene.trail.push({p,time:t});
@@ -1398,7 +1398,7 @@ export function draw(ctx,state){
   }
   for(const ghost of scene.trail){
     if(ghost.time===t)continue;
-    c.save();c.globalAlpha=.48*(1-(t-ghost.time)/.14);
+    c.save();c.globalAlpha=.48*(1-(t-ghost.time)/.11);
     robot(c,ghost.p,ghost.time,motion);c.restore();
   }
   robot(c,p,t,motion);

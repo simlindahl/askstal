@@ -23,7 +23,7 @@ export function createFeedback(reduced) {
         if(events.includes('bossKill') && !reduced.matches)slow=18;
         else if(!reduced.matches && (events.includes('parry')||events.includes('kill')))slow=Math.max(slow,2);
         // A small, damped follow instead of swinging the camera on reversal.
-        const target=Math.max(0,Math.min((frame.exit??3980)-800,p.x-310+Math.min(0,p.vx)*.10));
+        const target=Math.max(0,Math.min((frame.exit??3980)-800,p.x-310+Math.min(0,p.vx)*.05));
         camera+=(target-camera)*(1-Math.exp(-dt*12));
         const speed=Math.min(1,Math.abs(p.vx)/390);
         if(p.grounded && previous.grounded && !p.dash)
@@ -80,4 +80,23 @@ export function rumble(events){
       duration:cue[0],strongMagnitude:cue[1],weakMagnitude:cue[1]*.7
     })?.catch(()=>{});
   }catch{ /* Unavailable in some embedded browsers. */ }
+}
+
+// Keep PlayKit's shared sound bank immutable. Only duck competing action cues.
+export function createMix(cues){
+  const bank={...cues};
+  function scale(key,factor){
+    return cues[key].map(([wave,from,to,duration,gain])=>[wave,from,to,duration,gain*factor]);
+  }
+  const action=new Set(['slash','dash','hit','kill','shot','block']);
+  for(const key of action)bank[key+'Quiet']=scale(key,10**(-3/20));
+  bank.landSoft=scale('land',.73);
+  bank.landMedium=scale('land',.86);
+  return {bank,select(events,vy){
+    const priority=events.includes('warn')||events.includes('gear');
+    return events.map(key=>{
+      if(key==='land')return vy<300?'landSoft':vy<475?'landMedium':'land';
+      return priority&&action.has(key)?key+'Quiet':key;
+    });
+  }};
 }

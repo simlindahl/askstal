@@ -1,7 +1,7 @@
 import {createVictory} from './victory.mjs';
 import {clock,finish,readProgress,stages,chapters,chapterIndex,number} from './records.mjs';
 import {createMap} from './map.mjs';
-import {createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
+import {createMix,createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
 import {createScore} from './score.mjs';
 import {draw} from './scene.mjs';
 import {createInput} from './runtime/input.mjs';
@@ -88,7 +88,8 @@ export async function start(sim) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let feedback=createFeedback(reduced);
   let frame=step(0,0,false,false,false,false,false), flag=0, events=[], requestPause=false;
-  const effects=createEffects(cues);
+  const mix=createMix(cues);
+  const effects=createEffects(mix.bank);
   const sound=root.querySelector('#sound');
   const music=createScore(),victory=createVictory();
   let arena=false;
@@ -118,6 +119,7 @@ export async function start(sim) {
   const el=id=>root.querySelector('#'+id);
   const routes=el('routes'),again=el('again'),next=el('next'),result=el('result');
   const track=el('track'),timer=track.querySelector('b'),gears=track.querySelectorAll('em');
+  let splitTick=0,landingSpeed=0;
   let level=progress.unlocked,ticks=0,split=null,splits=[],verdict,wonAt=0,previous,current;
   const routesByLevel=[
     [
@@ -177,7 +179,7 @@ export async function start(sim) {
     intro.append(tip);
   }
   let section=1,captionUntil=0;
-  const elapsed=()=>Math.round(ticks*10/simulationHz);
+  const elapsed=()=>Math.round(ticks/simulationHz);
   const stageName=()=> number(level)+'  /  '+stages[level-1].toUpperCase();
   const map=createMap(root,begin,()=>show('title'));
   function openMap(){
@@ -200,8 +202,8 @@ export async function start(sim) {
       caption(section+' / 5   '+name.toUpperCase(),hint);
       captionUntil=ticks+simulationHz*1.65;
     }
-    el('intro').classList.toggle('active',!frame.challenges?.active && ticks<captionUntil && (split==null || elapsed()-split>=17));
-    el('split').classList.toggle('active',!frame.challenges?.active && split!=null && elapsed()-split<17 && el('split').textContent!=='');
+    el('intro').classList.toggle('active',!frame.challenges?.active && ticks<captionUntil && (split==null || ticks-splitTick>=simulationHz*1.65));
+    el('split').classList.toggle('active',!frame.challenges?.active && split!=null && ticks-splitTick<simulationHz*1.65 && el('split').textContent!=='');
   }
   function begin(n){
     if(n>progress.unlocked||n<1)return;
@@ -322,13 +324,14 @@ export async function start(sim) {
       requestPause=false;
       frame=step(tick.dt,Number(held.has('right'))-Number(held.has('left')),jump&&mode!=='pause',
         pressed.has('dash'),pressed.has('attack'),pause,held.has('jump'));
+      if(frame.events.includes('land'))landingSpeed=current?.p.vy??0;
       feedback.update(frame,tick.dt);
       previous=current;
       current={...frame,...feedback.view()};
       if(!reduced.matches && frame.events.length)rumble(frame.events);
       if((mode==='run'||mode==='pause')&&frame.mode!=='pause')ticks++;
       if(frame.events.includes('checkpoint')){
-        split=elapsed();
+        splitTick=ticks;split=elapsed();
         const index=frame.checkpoint-1;
         splits[index]=split;
         const target=!frame.assisted&&progress.splits[level-1]?.[index];
@@ -369,7 +372,7 @@ export async function start(sim) {
         c.save();draw(c,state);c.restore();
         hud(c,frame,flag);
       }
-      if(events.length)effects.play(events);
+      if(events.length)effects.play(mix.select(events,landingSpeed));
       events=[];
     }
   }).start();

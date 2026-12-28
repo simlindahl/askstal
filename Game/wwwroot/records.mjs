@@ -10,14 +10,14 @@ export const stages=[
 export const chapterIndex=level=>Math.floor((level-1)/4);
 export const number=level=>(chapterIndex(level)+1)+'–'+((level-1)%4+1);
 const prefix='askstal.stormexpressen.v';
-const version=5;
+const version=6;
 const key=prefix+version;
-export function clock(ds){
-  if(ds==null)return '–:––,–';
+export function clock(seconds){
+  if(seconds==null)return '–:––';
   const pad=x=>String(x).padStart(2,'0');
-  return pad(Math.floor(ds/600))+':'+pad(Math.floor(ds/10)%60)+','+(ds%10);
+  return pad(Math.floor(seconds/60))+':'+pad(seconds%60);
 }
-const time=x=>Number.isSafeInteger(x)&&x>0&&x<864000?x:null;
+const time=x=>Number.isSafeInteger(x)&&x>0&&x<86400?x:null;
 // v1 had four short routes. Only the opening route was full length in v2.
 // Preserve completion and pickups even when the previous time is incomparable.
 function checkpoints(value,parse=time){
@@ -32,7 +32,8 @@ export function readProgress(){
       data=null;
     }catch{data=null}
   }
-  const parse=x=>source<5?time(Math.round((Number.isSafeInteger(x)?x:0)/10)):time(x);
+  const divisor=source<5?100:source===5?10:1;
+  const parse=x=>Number.isSafeInteger(x)?time(Math.round(x/divisor)):null;
   const best=stages.map((_,i)=>parse(data?.best?.[i]));
   const first=best.indexOf(null);
   const completed=first<0?stages.length:first+1;
@@ -51,25 +52,25 @@ export function medal(total){
 }
 // Allow for acceleration, moving roofs and a longer final fight. A fast route
 // takes about 94% of uninterrupted running time (390 px/s at 80% simulation).
-export function scoreRun(level,ds,mask,vitality,exit){
+export function scoreRun(level,seconds,mask,vitality,exit){
   const par=.94*(exit-120)/312+(level%4===0?5:0);
-  const speed=Math.max(0,Math.round(4000-20*Math.max(0,ds/10-par)));
+  const speed=Math.max(0,Math.round(4000-20*Math.max(0,seconds-par)));
   const health=Math.round(3000*Math.max(0,Math.min(1,vitality)));
   const gears=1000*((mask&1)+((mask>>1)&1)+((mask>>2)&1));
   const total=speed+health+gears;
   return {speed,health,gears,total,medal:medal(total)};
 }
-export function finish(progress,level,ds,mask,split,{assisted=false,vitality=1,exit=64000}={}){
+export function finish(progress,level,seconds,mask,split,{assisted=false,vitality=1,exit=64000}={}){
   const i=level-1;
-  if(!time(ds)||!Number.isInteger(level)||level<1||level>progress.unlocked)throw Error('Invalid finish');
+  if(!time(seconds)||!Number.isInteger(level)||level<1||level>progress.unlocked)throw Error('Invalid finish');
   const times=assisted?progress.training:progress.best;
   const scores=assisted?progress.practice:progress.points;
-  const score=scoreRun(level,ds,mask,vitality,exit);
+  const score=scoreRun(level,seconds,mask,vitality,exit);
   const oldPoints=scores[i],pointRecord=score.total>oldPoints;
   if(pointRecord)scores[i]=score.total;
-  const previous=times[i],record=previous==null||ds<previous;
+  const previous=times[i],record=previous==null||seconds<previous;
   if(record){
-    times[i]=ds;
+    times[i]=seconds;
     if(!assisted)progress.splits[i]=checkpoints(split);
   }
   progress.gears[i]|=mask&7;

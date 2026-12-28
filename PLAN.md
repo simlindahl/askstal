@@ -24,14 +24,14 @@ Kör `dotnet run --project Tests -c Release`. Testet räknar 48 spelsteg per sek
 
 Med fartportar tog hela spelet 79:42 i simuleringen. Nästa steg är att jämföra med faktiska spelpass på Galaxy Tab, särskilt i de senare kapitlen.
 
-Sparformat v5 avrundar äldre tider till tiondelar och läser tidigare framsteg. Ett avklarat första kapitel öppnar Neonhamnen. Tider från tidigare kortbanor ligger kvar i sina gamla sparposter och används inte som rekord på de nya banorna.
+Sparformat v6 avrundar äldre tider till hela sekunder och läser tidigare framsteg. Ett avklarat första kapitel öppnar Neonhamnen. Tider från tidigare kortbanor ligger kvar i sina gamla sparposter och används inte som rekord på de nya banorna.
 
 ## Etapp 1 · Spelkänsla och personbästa
 
 Hjälten får vila, blinka, bromsa och fira. Kameran följer mjukt vid vändning. Träffar och pareringar får kort tyngd i rörelsen. Varje bana får ett eget rekord så att Elliot kan välja en favorit och utmana sig själv.
 
 - Första målgången sätter rekord. En bättre tid ersätter rekordet och dess mellantider. Visa skillnaden vid kontrollpunkten och i mål.
-- Räkna aktiva spelsteg i tiondelar för visning, rekord och poäng. Paus och menyer kostar ingen tid. Fortsättning från kontrollpunkten behåller den tidigare tiden. Från start ger ett nytt försök.
+- Räkna aktiva spelsteg i hela sekunder för visning, rekord och poäng. Paus och menyer kostar ingen tid. Fortsättning från kontrollpunkten behåller den tidigare tiden. Från start ger ett nytt försök.
 - Spara lokalt i webbläsaren. Kugghjul får samlas över flera målgångar oavsett tid. Nästa bana öppnas vid målgång utan tidskrav.
 - Testa med Elliot på Galaxy Tab. Kan han starta om själv, förstå att han slog rekord och välja nästa bana utan läshjälp? Kontrollera feltryck och flyt under bosskampen.
 

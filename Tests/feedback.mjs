@@ -51,3 +51,11 @@ assert.deepEqual(labels,['JÄRNJÄTTEN   /   FAS 1','TILL LOKET  →']);
 for(let n=5;n<=24;n++){
   assert.equal(inArena({...arena,level:n}),n%4===0);
 }
+
+import {createMix} from '../Game/wwwroot/feedback.mjs';
+const bank=Object.fromEntries(['land','slash','dash','hit','kill','shot','block'].map(k=>[k,[['noise',500,90,.085,.12]]]));
+const mix=createMix(bank);
+assert.deepEqual(mix.select(['warn','slash','land'],220),['warn','slashQuiet','landSoft']);
+assert.deepEqual(mix.select(['gear','dash','land'],350),['gear','dashQuiet','landMedium']);
+assert.deepEqual(mix.select(['hit','land'],800),['hit','land']);
+assert.ok(Math.abs(mix.bank.hitQuiet[0][4]/bank.hit[0][4]-.708)<.001);
