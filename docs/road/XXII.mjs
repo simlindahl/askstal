@@ -1,10 +1,11 @@
+import {varyCue} from '../../vendor/playkit/web/runtime/effects.mjs'
 // Finalvyns ljud konkurrerar med viktigare signaler i samma renderade bild.
 import assert from 'node:assert/strict'
 import {createMix} from '../../Game/wwwroot/feedback.mjs'
 const protectedKeys='warn hurt fall checkpoint gear parry bossKill record'.split(' ')
 const ordinary='jump land dash shot slash hit'.split(' ')
 const base=protectedKeys.slice(0,5)
-const mix=createMix(Object.fromEntries(['slash','land','dash','shot','hit','kill','block'].map(k=>[k,[]])))
+const mix=createMix(Object.fromEntries(['slash','land','dash','shot','hit','kill','block'].map(k=>[k,[]])),varyCue)
 function count(rule,n){
  let collision=0, missing=0
  for(let x=0;x<n;x++)for(let y=0;y<n;y++)for(const key of [...ordinary,...protectedKeys]){

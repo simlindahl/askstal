@@ -1,3 +1,4 @@
+import {varyCue} from '../vendor/playkit/web/runtime/effects.mjs'
 import assert from 'node:assert/strict';
 import {createFeedback,interpolate,simulationHz} from '../Game/wwwroot/feedback.mjs';
 
@@ -54,7 +55,7 @@ for(let n=5;n<=24;n++){
 
 import {createMix} from '../Game/wwwroot/feedback.mjs';
 const bank=Object.fromEntries(['land','slash','dash','hit','kill','shot','block'].map(k=>[k,[['noise',500,90,.085,.12]]]));
-const mix=createMix(bank);
+const mix=createMix(bank,varyCue);
 assert.deepEqual(mix.select(['warn','slash','land'],220),['warn','slashQuiet','landSoft']);
 assert.deepEqual(mix.select(['gear','dash','land'],350),['gear','dashQuiet','landMedium']);
 assert.deepEqual(mix.select(['hit','land'],800),['hit','land']);
