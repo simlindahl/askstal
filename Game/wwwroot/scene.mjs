@@ -582,6 +582,7 @@ function support(c,x,y,side,width,t){
 const carTextures={760:0,645:1,750:2,540:3,1030:4};
 // Four 60px offsets per route, one row per chapter. Tuned against both paths.
 // The foreground simulation stays untouched. Picture and sound share one cue.
+const chapterTones=[null,'#fe70db','#62fff3','#b7edff','#ff9042','#ffdc91','#dd8aff'];
 const offsets=[
   10,0,-10,0,-10,8,1,-9,0,-3,-8,-10,10,8,-9,-8,
   6,10,0,0,-10,-9,-6,-8,-6,0,6,-10,-8,0,0,0,
@@ -666,7 +667,7 @@ function spectacle(c,chapter,stage,t,k,tone){
 // A distant relay comes to life in four beats. Distance drives the reveal
 // so reversing, pausing and checkpoint retries do not retrigger a flash.
 function relay(c,s,chapter,stage,t,slow){
-  const tone=[null,'#fe70db','#62fff3','#b7edff','#ff9042','#ffdc91','#dd8aff'][chapter];
+  const tone=chapterTones[chapter];
   for(let beat=0;beat<(s.vistas?.length??0);beat++){
     const dx=vistaPeak(s,beat)-s.p.x;
     if(Math.abs(dx)>1800)continue;
@@ -1100,6 +1101,9 @@ function enemy(c,f,t,recoil,pose){
       const x=d*40;
       c.save();c.translate(x+(d>0?strike*18-wind*8:0),walking?d*sin(beat)*4:-wind*6);
       c.scale(d,1);
+      if(pose.salute && (!pose.single||d>0)){
+        c.translate(0,-77);c.rotate(-pose.salute);c.translate(0,77);
+      }
       poly(c,'#5b234c',[-16,-85,9,-90,23,-75,19,-40,1,-29,-17,-37,-20,-62],4);
       poly(c,'#bd2460',[-16,-85,9,-88,19,-75,-2,-68,-18,-73]);
       line(c,rim,2,-13,-84,9,-87,19,-76);
@@ -1313,6 +1317,30 @@ function caption(c,label,t,camera){
   }
   c.restore();
 }
+function chapterSeal(c,echo,t,chapter){
+  const u=(t-echo.t-.25)/.95;
+  if(u>0&&u<1){
+    c.save();
+    c.translate(echo.x,echo.y-140);
+    c.globalAlpha=Math.sin(Math.PI*u);
+    const color=chapterTones[chapter];
+    glow(c,0,0,78,color+'aa');
+    for(let j=0;j<12;j++){
+      const a=j*PI/6,r=31+66*u;
+      line(c,color,3,r*cos(a),r*sin(a),(r+11)*cos(a),(r+11)*sin(a));
+    }
+    c.scale(1.45,1.45);
+
+    if(chapter===6){poly(c,color,[-24,0,0,-12,24,0,0,12]);dot(c,ink,0,0,7);}
+    else if(chapter===1)poly(c,color,[4,-22,-14,3,-2,3,-6,22,15,-4,3,-4]);
+    else if(chapter===3)poly(c,color,[0,-26,14,0,0,26,-14,0]);
+    else if(chapter===4)poly(c,color,[-15,18,0,-25,15,18,0,8]);
+    else if(chapter===5)poly(c,color,[-29,-15,0,-4,29,-15,0,17]);
+    else for(let j=-1;j<2;j++)line(c,color,4,-14,j*9,0,j*9-5,14,j*9);
+    c.restore();
+  }
+}
+
 function burst(c,fx,t,slow){
   const u=(t-fx.born)/fx.life;
   const {kind,x,y}=fx,boss=kind==='bossKill',debris=boss||kind==='kill';
@@ -1360,7 +1388,7 @@ function feedback(c,s,scene,slow){
     scene.hitId=scene.caption=scene.jumped=undefined;
     scene.impactForce=1;
     scene.speedY=scene.scarf=scene.arenaLight=0;scene.touchdown=null;
-    scene.fx=[];scene.trail=[];scene.parry=-1;scene.shake=-1;
+    scene.echo=null;scene.fx=[];scene.trail=[];scene.parry=-1;scene.shake=-1;
   }
   const dt=Math.max(0,Math.min(.1,t-scene.last));
   const strength=Math.min(1.35,.55+Math.max(0,scene.speedY??0)/1100);
@@ -1379,6 +1407,8 @@ function feedback(c,s,scene,slow){
   if(slow)scene.trail=[];
   if(!slow && p.dash>0 && t-(scene.trail.at(-1)?.time??-1)>.022)
     scene.trail.push({p,time:t});
+  if(scene.echo && t-scene.echo.t>=1.2)scene.echo=null;
+  if(!slow && events.includes('bossKill') && s.impact)scene.echo={...s.impact,t};
   for(const kind of events){
     const debris=kind==='kill'||kind==='bossKill';
     if(kind==='hit' && (events.includes('kill')||events.includes('bossKill')))continue;
@@ -1589,6 +1619,21 @@ export function draw(ctx,state){
       const pose=enemyPose(scene.enemies,f,t,slow);
       c.save();
       if(f.kind==='boss'){
+        // Each giant greets the train with its own stance. Never modify a strike.
+        const entrance=Math.max(0,1-Math.abs(f.x-s.camera-735)/135);
+        if(!slow && (f.state==='patrol'||f.state==='chase'||f.state==='defend')){
+          const power=(f.state==='patrol'?entrance:.18*f.phase)*(1-pose.rest);
+          pose.salute=power*[0,.46,.32,-.35,.55,-.48,.64][chapter];
+          pose.single=chapter===1||chapter===4;
+        }
+        if(!slow&&f.state==='patrol'&&entrance){
+          const accent=chapterTones[chapter];
+          for(let j=0;j<chapter+3;j++){
+            const a=PI+j*PI/(chapter+2);
+            const reach=75+(j%2?12:34)*entrance;
+            line(c,accent,5*entrance,f.x+cos(a)*64,f.y-60+sin(a)*64,f.x+cos(a)*reach,f.y-60+sin(a)*reach);
+          }
+        }
         c.translate(0,pose.rest*4-pose.flare*3);
         if(pose.flare)glow(c,f.x,f.y-49,70+pose.flare*38,'#8ffaff77');
       }
@@ -1596,8 +1641,8 @@ export function draw(ctx,state){
       if(chapter>1 && f.kind==='boss')decorateBoss(c,f,slow?0:t,chapter);
       tactics(c,f,pose);
       if(f.kind==='boss'){
-        box(c,ink,f.x-17,f.y-126,34,10);
-        for(let i=0;i<3;i++)box(c,i<f.phase?ice:steel,f.x-13+i*10,f.y-124,6,6);
+        box(c,ink,f.x-27,f.y-128,54,14);
+        for(let i=0;i<3;i++)box(c,i<f.phase?ice:steel,f.x-23+i*18,f.y-125,10,8);
       }
       c.restore();
     }
@@ -1616,6 +1661,7 @@ export function draw(ctx,state){
   motion.roof=p.grounded?s.platforms.find(([x,y,w])=>p.x>=x&&p.x<=x+w&&Math.abs(p.y-y)<6):null;
   robot(c,p,t,motion,!slow&&s.mode==='run'?scene.channels:null);
   for(const fx of scene.fx)burst(c,fx,t,slow);
+  if(scene.echo&&!slow)chapterSeal(c,scene.echo,t,chapter);
   if(scene.caption && !slow)caption(c,scene.caption,t,s.camera);
   c.restore();
   if(!slow){
