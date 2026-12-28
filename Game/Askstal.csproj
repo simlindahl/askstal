@@ -7,7 +7,7 @@
   <ItemGroup>
     <PackageReference Include="PlayKit.Core" Version="[1.0.0]" Condition="'$(UsePlayKitPackages)' == 'true'" />
     <ProjectReference Condition="'$(UsePlayKitPackages)' != 'true'" Include="../vendor/playkit/Core/PlayKit.Core.csproj" />
-    <PackageReference Include="PlayKit.Web" Version="[1.3.0]" Condition="'$(UsePlayKitPackages)' == 'true'" />
+    <PackageReference Include="PlayKit.Web" Version="[1.4.0]" Condition="'$(UsePlayKitPackages)' == 'true'" />
     <TrimmerRootAssembly Include="Askstal" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
   </ItemGroup>

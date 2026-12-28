@@ -1,3 +1,4 @@
+import * as replay from './runtime/replay.mjs';
 import * as animation from './runtime/animation.mjs';
 import * as feel from './runtime/feel.mjs';
 import {createVictory} from './victory.mjs';
@@ -235,7 +236,7 @@ export async function start(sim) {
     previous=null;current={...frame,...feedback.view()};
     events=['checkpoint'];
     const best=progress.best[level-1];
-    echo=createEcho(level,best,frame);ghost=null;
+    echo=createEcho(level,best,frame,replay);ghost=null;
     track.querySelector('span').textContent=best?'★ '+clock(best):number(level);
     el('split').textContent='';
     caption(stageName(),segment(level,1)[1]);
