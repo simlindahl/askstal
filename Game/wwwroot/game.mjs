@@ -3,12 +3,18 @@ import {clock,finish,readProgress,stages,chapters,chapterIndex,number} from './r
 import {createMap} from './map.mjs';
 import {spatialCue,createMix,createFeedback,rumble,simulationHz,interpolate} from './feedback.mjs';
 import {createScore} from './score.mjs';
-import {draw} from './scene.mjs';
+import {draw,vistaPeak} from './scene.mjs';
 import {createInput} from './runtime/input.mjs';
 import {createLoop} from './runtime/loop.mjs';
 import {createEffects} from './runtime/effects.mjs';
 
 const cues={
+  vista1:[['noise',2800,86,.68,.18],['sine',126,43,.56,.11]],
+  vista2:[['noise',490,1450,.92,.16]],
+  vista3:[['noise',3900,620,.46,.12],['triangle',820,241,.27,.045]],
+  vista4:[['noise',166,840,.74,.18],['sine',77,41,.63,.1]],
+  vista5:[['noise',1400,240,.86,.14],['triangle',225,74,.68,.055]],
+  vista6:[['sine',62,148,.84,.13],['noise',780,134,.65,.1]],
   memory0:[['triangle',360,680,.16,.28]],memory1:[['square',620,300,.12,.1]],
   memory2:[['sine',710,1300,.19,.28]],memoryWin:[['sine',510,1700,.45,.28]],
   block:[['noise',4200,140,.18,.38],['triangle',330,76,.14,.2]],
@@ -237,10 +243,12 @@ export async function start(sim) {
     el('intro').classList.toggle('active',!frame.challenges?.active && ticks<captionUntil && (split==null || ticks-splitTick>=simulationHz*1.65));
     el('split').classList.toggle('active',!frame.challenges?.active && split!=null && ticks-splitTick<simulationHz*1.65 && el('split').textContent!=='');
   }
+  let vistaPlayed=false;
   function begin(n){
     if(n>progress.unlocked||n<1)return;
     section=1;captionUntil=simulationHz*2.15;
     level=n;ticks=0;split=null;splits=[];flag=0;requestPause=false;arena=false;
+    vistaPlayed=false;
     frame=sim.invokeMethod('StartLevel',level);
     feedback=createFeedback(reduced);
     feedback.update(frame,0);
@@ -389,6 +397,11 @@ export async function start(sim) {
       if(changed && mode===frame.mode)syncMusic();
       for(const [key,dx] of [['warn',frame.warningDx],['shot',frame.shotDx]]){
         if(dx!=null && (positions[key]==null || Math.abs(dx)<Math.abs(positions[key])))positions[key]=dx;
+      }
+      if(!vistaPlayed && frame.mode==='run' && frame.vistas?.length===4 && frame.p.x>=vistaPeak(frame,3)){
+        vistaPlayed=true;
+        if(!frame.events.some(e=>['warn','hurt','fall','checkpoint','gear'].includes(e)))
+          events.push('vista'+Math.ceil(frame.level/4));
       }
       events.push(...frame.events);
     },

@@ -580,19 +580,112 @@ function support(c,x,y,side,width,t){
   c.restore();
 }
 const carTextures={760:0,645:1,750:2,540:3,1030:4};
+// Four 60px offsets per route, one row per chapter. Tuned against both paths.
+// The foreground simulation stays untouched. Picture and sound share one cue.
+const offsets=[
+  10,0,-10,0,-10,8,1,-9,0,-3,-8,-10,10,8,-9,-8,
+  6,10,0,0,-10,-9,-6,-8,-6,0,6,-10,-8,0,0,0,
+  -10,-9,0,-7,-8,3,-9,0,-8,-7,-10,-6,-9,-10,-9,-10,
+  -8,-10,-10,0,0,-10,0,0,-8,-10,-10,-8,-9,-10,0,0,
+  -10,6,2,-10,-8,0,-9,-9,-6,6,-6,-9,-10,6,-9,0,
+  -10,0,-10,-10,-8,0,6,1,-9,6,-4,-10,-9,-10,-8,-10,
+];
+export function vistaPeak(s,beat){
+  return s.vistas[beat]-240+60*(offsets[(s.level-1)*4+beat]??0);
+}
+
+function spectacle(c,chapter,stage,t,k,tone){
+  const night='#120a29', strength=stage/4;
+  const scale=.54+.46*strength;
+  c.scale(scale,scale);
+  c.globalAlpha*=.55+.45*strength;
+  const open=.16+strength*k;
+  glow(c,0,0,135,tone+'52');
+  if(chapter===1){
+    for(const d of [-1,1]){
+      const end=70*open;
+      for(let j=0;j<5;j++){
+        const x=d*(28+j*34),y=end*(1-j/5);
+        line(c,night,5,x,y,x+d*16,y-22,x+d*34,y-end/5);
+      }
+      line(c,night,15,d*198,0,d*28,end);
+      line(c,tone,3,d*198,-7,d*28,end-7);
+    }
+    const bolt=[18,-104,-19,-54,5,-58,-17,-3,7,-10,-4,52];
+    line(c,'#ce64ff68',13,...bolt);line(c,white,3,...bolt);
+  }else if(chapter===2){
+    poly(c,night,[-120,-91,100,-91,128,-73,-134,-73],4);
+    for(let i=-6;i<=6;i++){
+      const x=i*15,y=-34+103*open+sin(i*7+t*3)*9;
+      const drift=sin(i+t)*7;
+      poly(c,i%2?'#158faac9':'#61efeec0',[x-9,-74,x+8,-74,x+17+drift,y,x-9+drift,y]);
+      const a=mod(t*125+i*47,y+64)-72;
+      line(c,'#dbffffb5',2,x,a,x+2,a+13);
+      dot(c,'#adffffc0',x+drift,y,8+4*sin(i+t));
+    }
+  }else if(chapter===3){
+    for(let i=-3;i<=3;i++){
+      const x=i*43,y=52-(97+44*cos(i*4))*open;
+      poly(c,'#487abd',[x-36,91,x+13,y,x+30,91],4);
+      poly(c,'#d7ffff',[x-35,90,x+13,y,x-2,63]);
+      line(c,ice,2,x+10,y+23,x-3,y+49,x+7,y+44);
+    }
+  }else if(chapter===4){
+    for(let i=-3;i<=3;i++){
+      const x=i*40,y=66-(144-Math.abs(i)*23+12*sin(t*4+i))*open;
+      poly(c,'#fe4a23',[x-20,98,x-8,y+28,x+5,y,x+10,y+48,x+22,98],3);
+      poly(c,'#ffcb49',[x-9,94,x+4,y+29,x+3,94]);
+      line(c,'#fff694',3,x+4,y+14,x+12,y+4,x+21,y+21);
+    }
+  }else if(chapter===5){
+    for(let i=0;i<stage+1;i++){
+      const x=115*k-i*55,y=-70+i*36;
+      line(c,'#ffcf9985',3,x-128,y+7,x-46,y+7);
+      poly(c,night,[x-76,y-23,x-41,y-8,x+36,y,x-22,y+17,x-41,y+8,x-65,y+13],3);
+      line(c,tone,3,x-37,y+9,x-23,y+12,x+20,y);
+      dot(c,ice,x-8,y-1,3);
+    }
+  }else{
+    dot(c,night,0,0,92,4);
+    for(let i=0;i<12;i++){
+      const a=i*tau/12+t*.15;
+      line(c,tone,4,73*cos(a),73*sin(a),85*cos(a),85*sin(a));
+    }
+    const h=46*open;
+    poly(c,red,[-86,0,-36,-h,36,-h,86,0,36,h,-36,h],4);
+    dot(c,night,0,0,Math.min(31,h));
+    dot(c,white,9,-h*.32,4);
+  }
+  for(let i=0;i<stage*4;i++){
+    const a=mod(t*.82+noise(i),1),x=(noise(i+55)-.5)*300;
+    const y=chapter===2?78-36*sin(a*PI):88-a*166;
+    line(c,tone+'be',2,x,y,x+3,y-6);
+  }
+}
+
 // A distant relay comes to life in four beats. Distance drives the reveal
 // so reversing, pausing and checkpoint retries do not retrigger a flash.
 function relay(c,s,chapter,stage,t,slow){
   const tone=[null,'#fe70db','#62fff3','#b7edff','#ff9042','#ffdc91','#dd8aff'][chapter];
-  for(const [beat,world] of (s.vistas??[]).entries()){
-    const dx=world-s.camera-480;
+  for(let beat=0;beat<(s.vistas?.length??0);beat++){
+    const dx=vistaPeak(s,beat)-s.p.x;
     if(Math.abs(dx)>1800)continue;
-    const wake=Math.max(0,Math.min(1,(720-dx)/640));
+    const wake=slow?1:Math.max(0,Math.min(1,1-dx/280));
     c.save();
     c.globalAlpha*=Math.min(1,(1800-Math.abs(dx))/500)*(beat===2?.52:.83);
-    c.translate(708+dx*.44,180);
+    const center=708+dx*.44;
+    // Leave the foreground collectible legible as the scenery passes behind it.
+    for(const g of s.gears??[]){
+      if(!g.taken){
+        const distance=Math.hypot(g.x-s.camera-center,g.y-180);
+        c.globalAlpha*=Math.min(1,.32+Math.max(0,distance-82)/160);
+      }
+    }
+    c.translate(center,180);
     const night='#150e32',light=slow?0:t;
-    if(beat===2){
+    if(beat===3){
+      spectacle(c,chapter,stage,light,wake,tone);
+    }else if(beat===2){
       // A quiet crossing under a crescent and a flock of gliders.
       glow(c,0,0,142,tone+'50');
       dot(c,tone,0,0,49);
@@ -603,12 +696,11 @@ function relay(c,s,chapter,stage,t,slow){
         line(c,tone,2,x-14,y-8,x,y-2,x+12,y-10);
       }
     }else{
-      const power=beat===0?.34:beat===1?.7:1;
+      const power=beat===0?.34:.7;
       for(const d of [-1,1]){
         const x=d*108;
         poly(c,night,[x-28,280,x-11,-38,x,-74,x+11,-38,x+28,280],3);
         line(c,tone,3,x,-51,x,121);
-        if(beat===3)line(c,tone+'75',10,x,-50,x+d*(25+90*wake),-190);
       }
       line(c,night,25,-110,0,110,0);
       dot(c,night,0,0,78,5);
@@ -628,7 +720,7 @@ function relay(c,s,chapter,stage,t,slow){
         dot(c,night,0,0,12);
         dot(c,ice,0,0,6);
       }else poly(c,night,[4,-16,-11,3,0,3,-4,17,12,-4,2,-4]);
-      if(beat===1||beat===3){
+      if(beat===1){
         for(let j=0;j<12;j++){
           const x=(j%2?1:-1)*(123+(j*13)%56),y=mod(light*86+j*57,260);
           line(c,tone+'80',2+j%3,x,y,x-5,y+32);
