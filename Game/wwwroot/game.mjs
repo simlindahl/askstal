@@ -1,3 +1,4 @@
+import * as feel from './runtime/feel.mjs';
 import {createVictory} from './victory.mjs';
 import {clock,finish,hasCompleted,readProgress,stages,chapters,chapterIndex,number} from './records.mjs';
 import {createMap} from './map.mjs';
@@ -94,7 +95,7 @@ export async function start(sim) {
   const step=(...args)=>sim.invokeMethod('Step',...args);
   const awardText=score=>(score.total>=9500?'◆ ':'★ ')+score.medal.toUpperCase()+'  '+score.total;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let feedback=createFeedback(reduced);
+  let feedback=createFeedback(reduced,feel);
   let frame=step(0,0,false,false,false,false,false), flag=0, events=[], requestPause=false;
   const mix=createMix(cues,varyCue);
   const effects=createEffects(mix.bank);
@@ -228,7 +229,7 @@ export async function start(sim) {
     level=n;ticks=0;split=null;splits=[];flag=0;requestPause=false;arena=false;
     vistaPlayed=false;
     frame=sim.invokeMethod('StartLevel',level);
-    feedback=createFeedback(reduced);
+    feedback=createFeedback(reduced,feel);
     feedback.update(frame,0);
     previous=null;current={...frame,...feedback.view()};
     events=['checkpoint'];
@@ -354,7 +355,7 @@ export async function start(sim) {
       feedback.update(frame,tick.dt);
       previous=current;
       current={...frame,...feedback.view()};
-      if(!reduced.matches && frame.events.length)rumble(frame.events);
+      if(!reduced.matches && frame.events.length)rumble(frame.events,feel.pulse);
       if((mode==='run'||mode==='pause')&&frame.mode!=='pause')ticks++;
       if(frame.mode!=='pause'){
         ghost=echo.update(ticks,frame);

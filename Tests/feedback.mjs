@@ -1,3 +1,4 @@
+import * as feel from '../vendor/playkit/web/runtime/feel.mjs';
 import {varyCue} from '../vendor/playkit/web/runtime/effects.mjs'
 import assert from 'node:assert/strict';
 import {createFeedback,interpolate,simulationHz} from '../Game/wwwroot/feedback.mjs';
@@ -5,7 +6,7 @@ import {createFeedback,interpolate,simulationHz} from '../Game/wwwroot/feedback.
 const dt=1/60;
 const state={mode:'run',time:2,p:{x:1200,y:400,vx:390,face:1,grounded:true,swing:0},
   camera:890,events:['hit'],foes:[],shots:[],hazards:[]};
-const feedback=createFeedback({matches:false});
+const feedback=createFeedback({matches:false},feel);
 const tick=(...keys)=>feedback.step(new Set(keys),false);
 assert.equal(simulationHz*dt,.8);
 feedback.update(state,dt);
@@ -25,7 +26,7 @@ assert.ok(tick('pause').actions.has('pause'));
 assert.ok(tick().dt<dt);
 for(let i=0;i<18;i++)tick();
 assert.equal(tick().dt,dt);
-const reduced=createFeedback({matches:true});
+const reduced=createFeedback({matches:true},feel);
 reduced.update(state,dt);
 assert.equal(reduced.view().camera,890);
 assert.equal(reduced.step(new Set(),false).dt,dt);
@@ -163,7 +164,7 @@ import {enemyPose} from '../Game/wwwroot/feedback.mjs';
 
 import {hidesWarning,shieldOffset} from '../Game/wwwroot/feedback.mjs';
 {
-  const memo=createFeedback({matches:false});
+  const memo=createFeedback({matches:false},feel);
   memo.update({...state,events:['block','hit'],blockedId:0},dt);
   memo.update({...next,events:[],blockedId:null},dt);
   assert.equal(memo.view().blockedId,0);
@@ -176,4 +177,25 @@ import {hidesWarning,shieldOffset} from '../Game/wwwroot/feedback.mjs';
   assert.ok(hidesWarning(170,0,warning));
   assert.ok(!hidesWarning(400,0,warning));
   assert.ok(!hidesWarning(170,0,[{x:170,state:'patrol'}]));
+}
+
+import {rumble} from '../Game/wwwroot/feedback.mjs';
+{
+  const calls=[];
+  for(const events of [[],['land'],['hit','land'],['hurt','hit'],['hurt','bossKill']])
+    rumble(events,(...args)=>calls.push(args));
+  assert.deepEqual(calls,[[35,.13],[65,.32],[110,.45],[250,.65]].map(([ms,v])=>[ms,v,v*.7]));
+  for(const [event,count] of [['hit',1],['kill',2],['parry',2],['bossKill',18]]){
+    for(const matches of [false,true]){
+      const f=createFeedback({matches},feel);
+      f.update(state,dt);
+      f.update({...state,events:[event]},dt);
+      for(let i=0;i<=count;i++)
+        assert.equal(f.step(new Set(),false).dt,!matches && i<count ? .55/60 : dt);
+      f.update({...state,events:[event]},dt);
+      f.update({...state,camera:17,events:['fall']},dt);
+      assert.equal(f.view().camera,17);
+      assert.equal(f.step(new Set(),false).dt,dt);
+    }
+  }
 }

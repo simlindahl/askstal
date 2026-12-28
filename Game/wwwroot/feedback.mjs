@@ -2,14 +2,14 @@
 // jump range and keeps two 120 Hz motor ticks per ordinary step.
 export const simulationHz=48;
 
-export function createFeedback(reduced) {
-  let slow=0, camera=0, impact, blockedId, hitFace, previous;
+export function createFeedback(reduced,{damp,createStepTimer}) {
+  const timer=createStepTimer(1/60,.55/60);
+  let camera=0, impact, blockedId, hitFace, previous;
   let distance=0, run=0, lean=0, flutter=0;
   return {
     step(pressed,interrupt){
       if(interrupt)pressed=new Set(['pause']);
-      const dt=slow>0 ? .55/60 : 1/60;
-      if(slow>0)slow--;
+      const dt=timer.next();
       return {actions:pressed,dt};
     },
     update(frame,dt){
@@ -20,15 +20,16 @@ export function createFeedback(reduced) {
       if(events.includes('hit'))hitFace=p.face;
       if(mode!=='run')return;
       if(!previous || events.includes('fall') || frame.time===0 || Math.abs(previous.x-p.x)>40){
-        slow=distance=run=lean=flutter=0;
+        timer.reset();
+        distance=run=lean=flutter=0;
         camera=frame.camera;
       }else{
-        if(events.includes('bossKill') && !reduced.matches)slow=18;
-        else if(!reduced.matches && (events.includes('parry')||events.includes('kill')))slow=Math.max(slow,2);
-        else if(!reduced.matches && events.includes("hit"))slow=Math.max(slow,1);
+        if(events.includes('bossKill') && !reduced.matches)timer.extend(18);
+        else if(!reduced.matches && (events.includes('parry')||events.includes('kill')))timer.extend(2);
+        else if(!reduced.matches && events.includes("hit"))timer.extend(1);
         // A small, damped follow instead of swinging the camera on reversal.
         const target=Math.max(0,Math.min((frame.exit??3980)-800,p.x-310+Math.min(0,p.vx)*.05));
-        camera+=(target-camera)*(1-Math.exp(-dt*12));
+        camera=damp(camera,target,12,dt);
         const speed=Math.min(1,Math.abs(p.vx)/390);
         if(p.grounded && previous.grounded && !p.dash)
           distance+=Math.abs(p.x-previous.x);
@@ -75,16 +76,10 @@ export function interpolate(a,b,u){
   return result;
 }
 
-export function rumble(events){
+export function rumble(events,pulse){
   const cue=events.includes('bossKill')?[250,.65]:events.includes('hurt')?[110,.45]:
     events.includes('hit')?[65,.32]:events.includes('land')?[35,.13]:null;
-  if(!cue)return;
-  try{
-    const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.vibrationActuator);
-    pad?.vibrationActuator.playEffect?.('dual-rumble',{
-      duration:cue[0],strongMagnitude:cue[1],weakMagnitude:cue[1]*.7
-    })?.catch(()=>{});
-  }catch{ /* Unavailable in some embedded browsers. */ }
+  if(cue)pulse(cue[0],cue[1],cue[1]*.7);
 }
 
 // Keep PlayKit's shared sound bank immutable. Only duck competing action cues.
