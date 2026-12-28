@@ -1,4 +1,4 @@
-import {expression} from './feedback.mjs';
+import {expression,poseChannel,compression} from './feedback.mjs';
 import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
@@ -650,11 +650,12 @@ function car(c,x,y,w,t,i,camera,gap,rim,chapter,sway){
   }
   c.restore();
 }
-function robot(c,p,t,motion={}){
+function robot(c,p,t,motion={},channels){
   const {mode,landing=0,hurt=0,parry=0}=motion;
   const won=mode==='won',lost=mode==='lost',done=won||lost;
   c.save();c.translate(p.x,p.y);c.scale(p.face,1);
   const air=!p.grounded&&!done, rush=p.dash>0&&!done;
+  const blend=(key,pose,value,duration)=>channels?poseChannel(channels,key,pose,value,t,duration):value;
   const run=air||done?0:motion.run??0;
   const victory=won?motion.victory:0;
   const spring=sin(PI*victory);
@@ -710,7 +711,8 @@ function robot(c,p,t,motion={}){
     const footX=phase<38?19-phase:swingX;
     const footY=-8*sin(PI*recovery)**2*(1+.65*cos(PI*recovery));
     const rest=d*(9+crouch*.42);
-    const x=rush?d*10-8:air?d*(19-7*takeOff):rest+(footX-rest)*run;
+    const targetX=rush?d*10-8:air?d*(19-7*takeOff):rest+(footX-rest)*run;
+    const x=blend('boot'+d,air&&!rush,targetX,air&&!rush?.09:0);
     const y=rush?-4:air?(d>0?-7-4*liftOff:2+3*liftOff)+4*takeOff:footY*run-(d<0?spring*10:0);
     // Two 13 px segments. Blend back to the authored poses at rest and in the air.
     const hip=-18+crouch, dy=y-6-hip, length=Math.hypot(x,dy);
@@ -739,7 +741,7 @@ function robot(c,p,t,motion={}){
     }
     c.restore();
   }
-  const lean=(lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0))
+  const lean=blend("lean",rush,lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0),.05)
     +pull*(thrust?.18:.08)-recoil*.35;
   const bounce=air||done?0:(1.65+1.6*(motion.breath??0))*idle*(1-run)+run*(2.15*cos(tau*(stride-17)/62)-1.5);
   // Rotate from the pelvis: the scarf, shoulders and head follow the hips.
@@ -753,7 +755,7 @@ function robot(c,p,t,motion={}){
   c.save();c.translate(-8,-33);c.rotate(-lean*.8);
   c.scale(.86+.14*run+(rush?.19:0),1);
   const wave=sin(flutter)*3,fold=sin(flutter-1.1)*4+lift*.5;
-  const tip=sin(flutter-2.2)*5+lift+gust;
+  const tip=blend('tip',rush?2:air?1:0,sin(flutter-2.2)*5+lift+gust,.09);
   plate(berry,0,-2,-18,wave-2,-38,fold-7,-50,tip-6,-64,tip-2,-55,tip-1,-58,tip+3,-41,fold-1,-33,fold+4,-13,wave+4,0,4);
   plate(pink,0,-3,-18,wave-6,-35,fold-3,-54,tip-10,-65,tip-14,-83,tip-14,-74,tip-10,-78,tip-8,-67,tip-6,-75,tip-3,-57,tip-4,-46,tip,-29,fold+4,-15,wave+3,0,4);
   poly(c,berry,[-62,tip-11,-52,tip-9,-35,fold-2,-22,wave,-42,fold-2]);
@@ -1200,7 +1202,7 @@ function burst(c,fx,t,slow){
 function feedback(c,s,scene,slow){
   const {p,time:t,events=[]}=s;
   if(t<scene.last || scene.level!==s.level || events.includes('fall') || scene.mode==='title'&&s.mode!=='title'){
-    scene.level=s.level;scene.expression={};
+    scene.level=s.level;scene.expression={};scene.channels={};
     scene.hitId=scene.caption=scene.jumped=undefined;
     scene.impactForce=1;
     scene.speedY=scene.scarf=scene.arenaLight=0;scene.touchdown=null;
@@ -1254,7 +1256,7 @@ function feedback(c,s,scene,slow){
     c.translate(480+d*cos(age*58),270+d*sin(age*65));
     c.scale(1+d/260,1+d/260);c.translate(-480,-270);
   }
-  return {...expression(scene.expression,s,dt,slow),record:s.personalBest,chapter:s.level%4===0,frameDt:dt,mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,(p.landing||0)/.12*(scene.impactForce??1)),
+  return {...expression(scene.expression,s,dt,slow),record:s.personalBest,chapter:s.level%4===0,frameDt:dt,mode:s.mode,run:s.run,distance:s.distance,lean:s.lean,flutter:s.flutter,landing:Math.min(1.2,compression(p.landing||0)*(scene.impactForce??1)),
     victory:slow?1:Math.min(1,(s.celebration??1)/.85),scarf:scene.scarf,
     takeOff:slow?0:Math.max(0,1-(t-(scene.jumped??-1))/.09),
     hurt:(p.hurt||0)/.16,parry:Math.max(0,1-(t-(scene.parry??-1))/.2)};
@@ -1436,7 +1438,8 @@ export function draw(ctx,state){
     c.save();c.globalAlpha=.48*(1-(t-ghost.time)/.11);
     robot(c,ghost.p,ghost.time,motion);c.restore();
   }
-  robot(c,p,t,motion);
+  if(slow||s.mode!=='run')scene.channels={};
+  robot(c,p,t,motion,!slow&&s.mode==='run'?scene.channels:null);
   for(const fx of scene.fx)burst(c,fx,t,slow);
   if(scene.caption && !slow)caption(c,scene.caption,t,s.camera);
   c.restore();

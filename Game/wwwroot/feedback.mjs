@@ -28,7 +28,8 @@ export function createFeedback(reduced) {
         const speed=Math.min(1,Math.abs(p.vx)/390);
         if(p.grounded && previous.grounded && !p.dash)
           distance+=Math.abs(p.x-previous.x);
-        run+=((p.grounded?speed:0)-run)*(1-Math.exp(-dt*21));
+        const goal=p.grounded?speed:0;
+        run+=(goal-run)*(1-Math.exp(-dt*(goal>run?18:21)));
         const tilt=p.braking?-.13:Math.sign(p.vx)*p.face*speed*.16;
         lean+=(tilt-lean)*(1-Math.exp(-dt*16));
         flutter+=dt*(6+speed*6);
@@ -127,4 +128,28 @@ export function expression(state,frame,dt,reduced){
     breath:blend('breath',calm?Math.max(0,1-(time-(state.fight??-10))/3):0),
     surprise:blend('surprise',!busy&&!p.grounded&&p.vy< -380?1:0)
   };
+}
+
+// Blend local pose channels on simulation time. Never feed pose data into physics.
+export function poseChannel(channels,key,pose,target,t,duration){
+  const old=channels[key];
+  if(!old||t<old.t){
+    channels[key]={pose,t,start:t-duration,from:target,value:target};
+    return target;
+  }
+  if(old.pose!==pose){
+    old.from=old.value;
+    old.start=old.t;
+    old.pose=pose;
+  }
+  old.t=t;
+  const u=duration?Math.min(1,(t-old.start)/duration):1;
+  old.value=old.from+(target-old.from)*u*u*(3-2*u);
+  return old.value;
+}
+
+export function compression(remaining){
+  const age=.12-remaining;
+  if(age<=0||remaining<=0)return 0;
+  return age<.032?Math.sin(Math.PI*.5*age/.032):remaining/.088;
 }

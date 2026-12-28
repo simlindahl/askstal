@@ -81,3 +81,17 @@ import {expression} from '../Game/wwwroot/feedback.mjs';
   assert.equal(expression({}, {...happy,foes:[{x:1300,y:400}]},dt,true).focus,0);
   assert.ok(expression({}, {...happy,foes:[{x:1300,y:400}]},dt,false).focus>0);
 }
+
+import {poseChannel,compression} from '../Game/wwwroot/feedback.mjs';
+{
+  const channels={};
+  const boot=(air,x,t)=>poseChannel(channels,'foot',air,x,t,air?.09:0);
+  assert.equal(boot(false,-15,0),-15);
+  assert.ok(Math.abs(boot(true,15,.045))<1e-8);
+  assert.equal(boot(true,15,.1),15);
+  assert.equal(boot(false,-7,.11),-7);
+  assert.equal(boot(true,4,0),4);
+  assert.equal(compression(0),0);
+  assert.equal(compression(.12),0);
+  assert.ok(Math.abs(compression(.088)-1)<1e-6);
+}
