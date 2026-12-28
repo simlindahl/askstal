@@ -54,10 +54,6 @@
 #track.assisted:after{content:'✚ HJÄLP';font:bold 1.3cqw Arial;color:#9bff91}
 @media(prefers-reduced-motion:no-preference){
   [data-mode=won] #panel{animation-duration:1.35s}
-  [data-mode=won] #result div{animation:prize .27s 1.35s backwards}
-  [data-mode=won] #result div:nth-child(2){animation-delay:1.46s}
-  [data-mode=won] #result div:nth-child(3){animation-delay:1.57s}
-  [data-mode=won] #result div:nth-child(4){animation-delay:1.68s}
-  [data-mode=won] #result #power{animation-delay:1.8s}
-  @keyframes prize{0%{opacity:0;transform:translateY(2cqw) scale(.8)}70%{transform:scale(1.09)}100%{opacity:1;transform:none}}
 }
+#result .pb{position:relative;outline:.28cqw solid var(--gold)}
+#result .pb::after{content:"★";position:absolute;top:-1.7cqw;right:-.5cqw;font-size:2.7cqw;color:var(--gold);text-shadow:0 1px 3px black}

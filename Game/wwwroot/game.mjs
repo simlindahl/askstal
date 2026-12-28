@@ -90,7 +90,7 @@ export async function start(sim) {
   }
   const go=root.querySelector('#go'), air=root.querySelector('#air');
   const step=(...args)=>sim.invokeMethod('Step',...args);
-  const awardText=(score,fraction)=>(score.total>=9500?'◆ ':'★ ')+score.medal.toUpperCase()+'  '+Math.round(score.total*fraction);
+  const awardText=score=>(score.total>=9500?'◆ ':'★ ')+score.medal.toUpperCase()+'  '+score.total;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let feedback=createFeedback(reduced);
   let frame=step(0,0,false,false,false,false,false), flag=0, events=[], requestPause=false;
@@ -285,21 +285,28 @@ export async function start(sim) {
       if(mode==='lost' && frame.checkpoint)action='FORTSÄTT';
       if(mode==='won'){
         next.textContent=level===stages.length?'KARTA':level%4===0?'NYTT KAPITEL ▶':'NÄSTA ▶';
-        const {previous:old,record,saved,score,oldPoints,pointRecord,assisted,best}=verdict;
-        const improved=!!((old&&record)||(oldPoints&&pointRecord));
+        const {previous:old,saved,score,oldPoints,assisted,best}=verdict;
+        const {timeBest,scoreBest}=verdict;
+        const double=timeBest&&scoreBest;
+        const finale=level===stages.length;
+        const milestone=double?'DUBBELREKORD!':timeBest?'TIDSREKORD!':scoreBest?'POÄNGREKORD!':null;
         if(sound.getAttribute('aria-pressed')==='true'&&!document.hidden)
-          victory.play(level%4===0?2:improved?1:0);
-        title=improved?'NYTT REKORD!':'BANAN KLAR!';
-        mission=old?(record?clock(old-elapsed())+' snabbare!':old===elapsed()?'Lika med rekordet!':clock(elapsed()-old)+' från rekordet'):'Din första tid på banan!';
-        if(level%4===0)mission=['Tåget är räddat!','Fyren lyser!','Isen spricker!','Gruvan är fri!','Himlen är klar!','Alla sex kapitel klara!'][chapterIndex(level)]+'  '+mission;
-        if(level===stages.length){
+          victory.play(level%4===0?2:milestone?1:0,double);
+        title=milestone??(old?'BANAN KLAR!':'FÖRSTA SEGERN!');
+        const gains=[timeBest?clock(old-elapsed())+' snabbare':'',
+          scoreBest?'+'+(score.total-oldPoints)+' åskpoäng':''].filter(Boolean);
+        mission=gains.join(' · ')||(!old?'Din första tid på banan!':
+          old===elapsed()?'Lika med rekordet!':clock(elapsed()-old)+' från rekordet');
+        if(finale){
           title='DU RÄDDADE VÄRLDEN!';
-          const allGears=progress.gears.every(mask=>mask===7);
-          chapter=allGears?'★   ALLA 72 KUGGHJUL   ★':'ÅSKSTÅL   ★   24 / 24';
-          if(record)mission=(old?'Nytt rekord!  ':'')+mission;
+          chapter=progress.gears.every(mask=>mask===7)?'★   ALLA 72 KUGGHJUL   ★':'ÅSKSTÅL   ★   24 / 24';
+          mission=(milestone??'Alla sex kapitel klara!')+'  '+mission;
+        }else if(level%4===0){
+          mission=['Tåget är räddat!','Fyren lyser!','Isen spricker!','Gruvan är fri!','Himlen är klar!'][chapterIndex(level)]+'  '+mission;
         }
-        if(pointRecord && oldPoints)mission='+'+(score.total-oldPoints)+' åskpoäng!  '+mission;
-        if(assisted)chapter='✚ MED HJÄLP  ·  '+chapter;
+        result.firstElementChild.classList.toggle('pb',timeBest);
+        el('power').classList.toggle('pb',scoreBest);
+        if(assisted)chapter='✚ TRÄNING MED HJÄLP · '+chapter;
         if(!saved)mission='Sparat tillfälligt under spelet.';
         const values=result.querySelectorAll('b');
         values[0].textContent=clock(elapsed());
@@ -307,7 +314,7 @@ export async function start(sim) {
         values[2].textContent=[1,2,4].map(bit=>frame.collected&bit?'✹':'○').join('');
         values[3].textContent=Math.round(100*frame.vitality)+' %';
         result.dataset.rank=score.medal;
-        el('award').textContent=awardText(score,1);
+        el('award').textContent=awardText(score);
         el('personal').textContent='BÄST '+Math.max(score.total,oldPoints);
         action='SLÅ REKORDET';
       }
@@ -386,7 +393,9 @@ export async function start(sim) {
       if(frame.mode==='won'){
         wonAt=performance.now();
         verdict=finish(progress,level,elapsed(),frame.collected,splits,frame);
-        if(verdict.record||verdict.pointRecord)events.push('record');
+        verdict.timeBest=verdict.previous!=null&&verdict.record;
+        verdict.scoreBest=verdict.oldPoints>0&&verdict.pointRecord;
+        if(verdict.timeBest||verdict.scoreBest)events.push('record');
       }
       paintTime();
       if(frame.events.includes('checkpoint'))flag=frame.time+1.4;
@@ -411,10 +420,7 @@ export async function start(sim) {
       const view=current?interpolate(previous,current,alpha):frame;
       const state={...view,mode:root.dataset.mode,events,celebration:frame.mode==='won'?(performance.now()-wonAt)/1000:0};
       if(state.mode==='won' && verdict){
-        state.personalBest=!!((verdict.previous&&verdict.record)||(verdict.oldPoints&&verdict.pointRecord));
-        const fraction=reduced.matches?1:Math.min(1,Math.max(0,state.celebration-2.25));
-        const label=awardText(verdict.score,fraction),award=el('award');
-        if(award.textContent!==label)award.textContent=label;
+        state.personalBest=verdict.timeBest||verdict.scoreBest;
       }
       if(stage)stage.paint(state,target=>hud(target,frame,flag));
       else{
