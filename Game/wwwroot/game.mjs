@@ -1,3 +1,4 @@
+import * as animation from './runtime/animation.mjs';
 import * as feel from './runtime/feel.mjs';
 import {createVictory} from './victory.mjs';
 import {clock,finish,hasCompleted,readProgress,stages,chapters,chapterIndex,number} from './records.mjs';
@@ -408,7 +409,7 @@ export async function start(sim) {
       }
       if(stage)stage.paint(state,target=>hud(target,frame,flag,ghost));
       else{
-        c.save();draw(c,state);c.restore();
+        c.save();draw(c,state,animation);c.restore();
         hud(c,frame,flag,ghost);
       }
       if(events.length)playCues(mix.select(events,landingSpeed));

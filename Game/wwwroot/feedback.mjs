@@ -136,24 +136,6 @@ export function expression(state,frame,dt,reduced){
   };
 }
 
-// Blend local pose channels on simulation time. Never feed pose data into physics.
-export function poseChannel(channels,key,pose,target,t,duration){
-  const old=channels[key];
-  if(!old||t<old.t){
-    channels[key]={pose,t,start:t-duration,from:target,value:target};
-    return target;
-  }
-  if(old.pose!==pose){
-    old.from=old.value;
-    old.start=old.t;
-    old.pose=pose;
-  }
-  old.t=t;
-  const u=duration?Math.min(1,(t-old.start)/duration):1;
-  old.value=old.from+(target-old.from)*u*u*(3-2*u);
-  return old.value;
-}
-
 export function compression(remaining){
   const age=.12-remaining;
   if(age<=0||remaining<=0)return 0;
