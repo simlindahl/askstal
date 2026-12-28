@@ -95,3 +95,15 @@ import {poseChannel,compression} from '../Game/wwwroot/feedback.mjs';
   assert.equal(compression(.12),0);
   assert.ok(Math.abs(compression(.088)-1)<1e-6);
 }
+
+import {gait} from '../Game/wwwroot/feedback.mjs';
+assert.ok(gait(19,1).bounce>gait(50,1).bounce);
+assert.equal(gait(19,0).width,1);
+assert.equal(gait(0,1).hand,-10);
+for(let i=0;i<124;i++){
+  const g=gait(i,1),opposite=gait(i+62,1);
+  assert.ok(Math.abs(g.bounce-opposite.bounce)<1e-10);
+  assert.ok(Math.abs(g.twist+opposite.twist)<1e-10);
+  assert.ok(Math.abs(g.width-1)<.015001);
+  assert.ok(Math.abs(g.hand-g.arm)<2.54);
+}

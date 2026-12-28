@@ -153,3 +153,17 @@ export function compression(remaining){
   if(age<=0||remaining<=0)return 0;
   return age<.032?Math.sin(Math.PI*.5*age/.032):remaining/.088;
 }
+
+// A boot bears weight from phase 0 to 38. The other boot follows 62 px later.
+export function gait(stride,run){
+  const cycle=Math.PI*stride/62;
+  const load=Math.cos(2*Math.PI*(stride-19)/62)*run;
+  const shoulder=Math.cos(cycle+Math.PI*5/62)*run;
+  return {
+    bounce:2.15*load-1.5*run,
+    twist:.035*shoulder,
+    width:1+.015*load,
+    arm:-10*shoulder,
+    hand:-10*Math.cos(cycle)*run
+  };
+}

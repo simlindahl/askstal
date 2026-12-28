@@ -1,4 +1,4 @@
-import {expression,poseChannel,compression} from './feedback.mjs';
+import {expression,poseChannel,compression,gait} from './feedback.mjs';
 import {drawChallenges,drawChallengePrompt} from './challenges.mjs';
 import {decorateBoss} from './boss-art.mjs';
 // Åskstål • simulation coordinates are in logical pixels, 960 × 540.
@@ -663,7 +663,7 @@ function robot(c,p,t,motion={},channels){
   const joy=done?0:motion.joy??0;
   const takeOff=air?motion.takeOff:0;
   const stride=mod(motion.distance??0,124);
-  const step=cos(tau*(stride+5)/124),idle=sin(t*3);
+  const walk=gait(stride,run),idle=sin(t*3);
   const slash=p.swing>0&&!done, swing=slash?1-p.swing/.30:0;
   const combo=p.combo || 1, thrust=combo===3, pull=sin(PI*swing);
   const recoil=done?0:hurt, crouch=lost?10:landing*7+takeOff*4;
@@ -743,10 +743,12 @@ function robot(c,p,t,motion={},channels){
   }
   const lean=blend("lean",rush,lost?.22:won?-.16:rush?.39:air?-.08*liftOff:(motion.lean??0),.05)
     +pull*(thrust?.18:.08)-recoil*.35;
-  const bounce=air||done?0:(1.65+1.6*(motion.breath??0))*idle*(1-run)+run*(2.15*cos(tau*(stride-17)/62)-1.5);
+  const bounce=air||done?0:(1.65+1.6*(motion.breath??0))*idle*(1-run)+walk.bounce;
   // Rotate from the pelvis: the scarf, shoulders and head follow the hips.
   c.translate(rush?6:-recoil*4,-16+crouch+bounce+(rush?5:0));
-  c.rotate(lean);c.scale(1+landing*.07,1-landing*.08+.055*liftOff-.10*takeOff);
+  c.rotate(lean+walk.twist);
+  c.scale(walk.width,1/walk.width);
+  c.scale(1+landing*.07,1-landing*.08+.055*liftOff-.10*takeOff);
   c.translate(0,16);
   // The split tails lag behind the knot. The gust travels from collar to tip.
   const flutter=mode==='title'?t*6:(motion.flutter??t*6);
@@ -775,8 +777,9 @@ function robot(c,p,t,motion={},channels){
   plate(amber,-9,-22,-2,-21,-4,-14,-12,-15);
   line(c,sun,1.3,-9,-20,-4,-19);
   box(c,ink,-1,-16,9,3);
-  const arm=slash?-5*pull:-step*run*10;
-  const wristX=-25+arm,wristY=won?-24-20*spring-9*celebration:slash?-25+pull*3:-18-arm*.35;
+  const arm=slash?-5*pull:walk.arm;
+  const hand=slash?arm:walk.hand;
+  const wristX=-25+hand,wristY=won?-24-20*spring-9*celebration:slash?-25+pull*3:-18-hand*.35;
   pen(8,-9,-26,-20+arm,-25,wristX,wristY);
   line(c,'#766087',2,-10,-27,-20+arm,-26,wristX,wristY-1);
   dot(c,amber,-12,-26,5,2);
@@ -787,7 +790,7 @@ function robot(c,p,t,motion={},channels){
   pen(1,-4,-31,2,-29,6,-30);
 
   c.save();
-  c.translate(0,-34);
+  c.translate(0,-34-.3*walk.bounce);
   c.rotate(lost?.32:won?-.18:-.1*(motion.curious??0)-lean*.5+.035*sin(t*3));
   c.translate(0,34);
   // Swept shell, rear antenna and beveled black visor.
@@ -865,7 +868,7 @@ function robot(c,p,t,motion={},channels){
     poly(c,white,[36,-1,94,-2,101,0,94,2,36,1]);
     c.restore();
   }else{
-    const handX=lost?14:rush?-13:16-arm+6*joy, handY=lost?-20:rush?-14:-23+arm*.45-11*joy;
+    const handX=lost?14:rush?-13:16-hand+6*joy, handY=lost?-20:rush?-14:-23+hand*.45-11*joy;
     pen(8,7,-28,handX,handY);
     line(c,steel,3,7,-28,handX,handY);
     gauntlet(handX,handY,-.4);
