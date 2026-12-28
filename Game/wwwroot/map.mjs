@@ -38,6 +38,17 @@ const rails = `<svg class="route-lines" viewBox="0 0 960 540" aria-hidden="true"
   <path fill="#69fffc" d="M0 448l279-5-16 5L0 453Z"/>
 </svg>`;
 
+const seals=[
+  'M24 2L5 23H17L13 38L34 16H22Z',
+  'M3 11L20 4L37 11V16L20 10L3 16ZM3 21L20 14L37 21V26L20 20L3 26ZM3 31L20 24L37 31V36L20 30L3 36Z',
+  'M20 2L34 20L20 38L6 20ZM20 10L20 30L28 20Z',
+  'M2 36L20 3L38 36L20 26Z',
+  'M1 7L20 15L39 7L20 35Z',
+  'M1 20Q20 -5 39 20Q20 45 1 20ZM13 20A7 7 0 1 0 27 20A7 7 0 1 0 13 20'
+];
+const marks={Brons:'●',Silver:'▲',Guld:'★',Diamant:'◆'};
+const celebrationKey='askstal.stormexpressen.collection72';
+
 export function createMap(root,select,back){
   const map=document.createElement('div');
   map.id='route-map';
@@ -50,11 +61,29 @@ export function createMap(root,select,back){
     <div class="route-title"><b>KAPITEL 01</b><div>STORMEXPRESSEN</div></div>
     <div class="route-total">${gear}<span></span></div>
     <div class="chapter-tabs" aria-label="Kapitel"></div>
+    <div class="collection" role="img"></div>
     <div class="route-stops"></div>
     <div class="route-detail" aria-live="polite"><b></b><span></span></div>
     <button id="map-start"><svg viewBox="0 0 30 30"><path fill="currentColor" d="M5 2L27 15 5 28Z"/></svg>SPELA</button>`;
   root.appendChild(map);
-  let progress,selected,page;
+  let progress,selected,page,celebrated=false;
+  const cleared=i=>!!(progress.best[4*i+3]||progress.training[4*i+3]);
+  function collection(){
+    const row=map.querySelector('.collection');
+    const earned=chapters.filter((_,i)=>cleared(i));
+    row.setAttribute('aria-label','Räddade kapitel – '+(earned.join(', ')||'inga ännu'));
+    row.innerHTML=seals.map((path,i)=>`<svg class="${cleared(i)?'seal':'socket'}" aria-hidden="true" viewBox="0 0 40 40"><path fill-rule="evenodd" d="${path}"/></svg>`).join('');
+    const full=progress.gears.length===24&&progress.gears.every(g=>g===7);
+    map.classList.toggle('full',full);
+    map.classList.remove('celebrate');
+    if(!full||celebrated)return;
+    celebrated=true;
+    try{
+      if(localStorage.getItem(celebrationKey))return;
+      localStorage.setItem(celebrationKey,'1');
+    }catch{ /* Keep the award once per session when storage is disabled. */ }
+    map.classList.add('celebrate');
+  }
   const tabs=chapters.map((name,i)=>{
     const tab=document.createElement('button');
     tab.textContent=i+1;
@@ -79,6 +108,7 @@ export function createMap(root,select,back){
   map.querySelector('#map-back').onclick=back;
   function showChapter(index){
     page=index;
+    map.classList.toggle('rescued',cleared(page));
     map.style.setProperty('--tone',colors[page]);
     map.setAttribute('aria-label',chapters[page]+', välj bana');
     map.querySelector('.route-title b').textContent='KAPITEL 0'+(page+1);
@@ -87,25 +117,26 @@ export function createMap(root,select,back){
       `<path opacity=".66" transform="translate(${n*356-44} ${n===1?10:48})" stroke="${colors[page]}" d="${landmarks[page]}"/>`).join('');
     tabs.forEach((tab,i)=>{
       tab.disabled=i*4>=progress.unlocked;
+      tab.setAttribute('aria-label',chapters[i]+(cleared(i)?', räddat':''));
       tab.setAttribute('aria-pressed',String(i===page));
     });
     let total=0;
     buttons.forEach((button,i)=>{
       const j=page*4+i,seconds=progress.best[j],mask=progress.gears[j];
-      const score=progress.points[j]||progress.practice[j];
+      const score=seconds?progress.points[j]:progress.practice[j];
       const rank=score?medal(score):'';
       const count=[0,1,2].filter(bit=>mask&(1<<bit)).length;
       total+=count;
       button.dataset.level=j+1;
       button.disabled=j>=progress.unlocked;
-      button.setAttribute('aria-label',stages[j]+', '+(button.disabled?'låst':(seconds?'personbästa '+clock(seconds):'inget rekord')+', '+count+' av 3 kugghjul'));
-      button.innerHTML=`${score?`<span class="rank" data-rank="${rank}" aria-hidden="true">${rank==='Diamant'?'◆':'★'}</span>`:''}<span class="stop-emblem">${button.disabled?lock:i+1}</span>
+      button.setAttribute('aria-label',stages[j]+', '+(button.disabled?'låst':(seconds?'personbästa '+clock(seconds):progress.training[j]?'träning '+clock(progress.training[j]):'inget rekord')+(rank?', '+rank:'')+', '+count+' av 3 kugghjul'));
+      button.innerHTML=`${score?`<span class="rank" data-rank="${rank}" aria-hidden="true">${seconds?marks[rank]:'✚'}</span>`:''}<span class="stop-emblem">${button.disabled?lock:i+1}</span>
         <span class="stop-badge">
           <span class="stop-gears">${[0,1,2].map(n=>`<span class="${mask&(1<<n)?'found':''}">${gear}</span>`).join('')}</span>
           <span class="stop-time">${seconds?trophy+clock(seconds):progress.training[j]?'✚ '+clock(progress.training[j]):stages[j]}</span>
         </span>`;
     });
-    map.querySelector('.route-total span').textContent=total+' / 12';
+    map.querySelector('.route-total span').textContent=map.classList.contains('full')?'72/72':total+' / 12';
   }
   function highlight(level){
     selected=level;
@@ -124,6 +155,7 @@ export function createMap(root,select,back){
   return {
     show(data,level){
       progress=data;
+      collection();
       page=null;
       highlight(Math.max(1,Math.min(data.unlocked,level??data.unlocked)));
       map.hidden=false;
