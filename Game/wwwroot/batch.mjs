@@ -52,6 +52,9 @@ export async function createStage(canvas,atlas,frames,batch=true){
  };
  return {app,paint(state,hud){
    ns=ng=0;shape=null;alpha=1;m=new PIXI.Matrix();app.stage.removeChildren();
+   const dx=(app.screen.width-960)/2,dy=(app.screen.height-540)/2;
+   c.translate(dx,dy);
+   if(dx||dy)c.tile('sky',-dx,-dy,app.screen.width,app.screen.height,'#64548a');
    draw(c,state,animation);hud?.(c);app.render();return {sprites:ns,groups:ng}
  }}
 }

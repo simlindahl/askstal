@@ -7,7 +7,7 @@
 <title>Åskstål · Sex kapitel</title>
 <link rel="icon" href="icon.svg"><link rel="stylesheet" href="game.css">
 <link rel="stylesheet" href="chapter.css"><link rel="stylesheet" href="map.css">
-<main data-mode="loading">
+<div id="landscape"><main data-mode="loading">
 <canvas width="960" height="540" aria-label="Stormexpressen. Ta dig åt höger och besegra tågets väktare."></canvas>
 <div id="track"><b></b><span></span><i><em></em><em></em><em></em></i></div>
 <div id="boss-name"></div><div id="intro"></div><div id="split"></div>
@@ -32,6 +32,10 @@
 <button id="air" aria-label="Hoppa"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M7 29 32 5 57 29 47 39 39 30V54H25V30L17 39Z"/></svg></button>
 </nav>
 <aside>← → Spring　 ·　 Mellanslag Hoppa × 2　 ·　 X Slå　 ·　 Shift Rusa</aside>
-</main>
+</main></div>
+<script type="module">
+import {mountLandscape} from './playkit-viewport.mjs';
+mountLandscape(document.getElementById('landscape'));
+</script>
 <script src="_framework/blazor.webassembly.js"></script>
 </html>
