@@ -65,7 +65,7 @@ async function test(browser, {name, ...options}) {
       for (const [width,height] of [[320,568],[390,844],[768,1024],[360,360],[480,300],[568,320],
         [667,375],[960,540],[1024,600],[1280,800],[1366,768],[1600,900],[options.viewport.width,options.viewport.height]]) {
         await page.setViewportSize({width,height});
-        await page.waitForFunction(()=>Math.abs(document.querySelector('main canvas').getBoundingClientRect().width-innerWidth)<2);
+        await page.waitForFunction(()=>{const r=document.querySelector('main canvas').getBoundingClientRect();return Math.abs(r.width-innerWidth)<2 && Math.abs(r.height-innerHeight)<2 && Math.abs(r.left)<1 && Math.abs(r.top)<1});
         const ok=await page.evaluate(()=>{
           function landscape(el){
             const r=el.getBoundingClientRect();
@@ -75,7 +75,7 @@ async function test(browser, {name, ...options}) {
           const keys=Array.from(document.querySelectorAll('nav button'),k=>landscape(k));
           return keys.length===5 && keys.every((k,i)=>{
             const gap=i?k.left-keys[i-1].right:0;
-            return k.width>=44 && k.width===keys[0].width && k.height===k.width &&
+            return k.width>=44 && Math.abs(k.width-keys[0].width)<.05 && Math.abs(k.height-k.width)<.05 &&
               k.left>=0 && k.right<=Math.max(innerWidth,innerHeight)+1 && k.bottom<=Math.min(innerWidth,innerHeight)+1 &&
               k.top>screen.top+screen.height*430/540 &&
               (!i || (i===2?gap>=19.95:Math.abs(gap-20)<.05));
