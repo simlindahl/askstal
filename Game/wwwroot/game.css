@@ -88,5 +88,10 @@ nav button:active::after,nav button:active svg{translate:0 6.5%}
 aside{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:1.55cqw;font-weight:bold;background:#0b0726ec;padding:.55cqw 1.5cqw}
 [data-mode=run] aside{display:none}
 @media(any-pointer:coarse){[data-mode=run] nav{display:flex}aside{display:none}}
-@media(orientation:portrait){nav{top:105%;bottom:auto;--key:min(100px,calc(19cqw - 16px))} [data-mode=title] #go{bottom:5%} [data-mode=title] p{bottom:26%;font-size:3cqw}#go{font-size:4cqw;padding:2cqw 6cqw}}
+
 [data-mode=won] h1,[data-mode=lost] h1{font-size:8cqw}
+
+#landscape{display:grid;place-items:center;overflow:hidden;background:linear-gradient(#130e36aa,#100c26db),url(noir.webp) center/cover}
+#landscape main{width:min(100vmax,177.777vmin);aspect-ratio:16/9}
+#landscape canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;aspect-ratio:auto}
+#landscape nav{--spare:clamp(0px,calc(50vmin - 28.125cqw),5cqw);--key:clamp(44px,min(100px,calc(19cqw - 16px),calc(9cqw + var(--spare))),100px)}

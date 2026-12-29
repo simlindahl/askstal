@@ -45,6 +45,7 @@ const panels={
 };
 import {hud,inArena} from './hud.mjs';
 
+import {landscapeSize} from './playkit-viewport.mjs';
 export async function start(sim) {
   const root=document.querySelector('main');
   let canvas=root.querySelector('canvas'),stage,c;
@@ -93,6 +94,16 @@ export async function start(sim) {
       }
     };
   }
+  // Keep the 960×540 simulation and HUD centred. Reveal scenery beyond it.
+  function viewport(){
+    const {worldWidth:w,worldHeight:h}=landscapeSize(innerWidth,innerHeight,960,540);
+    if(stage)stage.app.renderer.resize(w,h);
+    else {canvas.width=w;canvas.height=h}
+    canvas.style.width=w/960*100+'%';
+    canvas.style.height=h/540*100+'%';
+  }
+  viewport();
+  window.addEventListener('resize',viewport);
   const go=root.querySelector('#go'), air=root.querySelector('#air');
   const step=(...args)=>sim.invokeMethod('Step',...args);
   const awardText=score=>(score.total>=9500?'◆ ':'★ ')+score.medal.toUpperCase()+'  '+score.total;
@@ -410,8 +421,12 @@ export async function start(sim) {
       }
       if(stage)stage.paint(state,target=>hud(target,frame,flag,ghost));
       else{
+        c.save();
+        const dx=(canvas.width-960)/2,dy=(canvas.height-540)/2;
+        c.translate(dx,dy);
+        if(dx||dy)c.tile('sky',-dx,-dy,canvas.width,canvas.height,'#64548a');
         c.save();draw(c,state,animation);c.restore();
-        hud(c,frame,flag,ghost);
+        hud(c,frame,flag,ghost);c.restore();
       }
       if(events.length)playCues(mix.select(events,landingSpeed));
       events=[];
